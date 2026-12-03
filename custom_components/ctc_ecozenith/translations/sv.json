@@ -416,6 +416,12 @@
       "degree_minutes": {
         "name": "Gradminuter"
       },
+      "delta_t_heating": {
+        "name": "Temperaturdifferens värmesystem"
+      },
+      "delta_t_heatpump": {
+        "name": "Temperaturdifferens värmepump"
+      },
       "dhw_capacity": {
         "name": "Varmvattenkapacitet"
       },

@@ -61,7 +61,9 @@ polled continuously, with no side effects: outdoor and room temperature, flow
 and return, heat pump in and out, hot gas and suction gas, high and low
 pressure, brine, compressor speed, immersion heater power, phase currents,
 degree minutes, energy counters and the status enumerations. This is also the
-only safe way to control the unit.
+only safe way to control the unit. From two pairs of them the integration works
+out the temperature difference across the heating system, flow minus return,
+and across the heat pump, out minus in, in kelvin.
 
 **The display's web interface, port 80.** CTC's own screen mirror, the same
 thing myUplink proxies for its remote view. It carries values the Modbus map
@@ -565,6 +567,7 @@ it is never out of date. Each heat pump gets four tabs.
   (*Rapportera alla värden till utvecklaren*), there whether control is on or
   off; see [Debug report](#debug-report).
 - **Performance.** How the pump has run: the flow against its setpoint, the
+  temperature differences across the heating system and the heat pump, the
   compressor and the coefficient of performance over a day, energy, the
   compressor's running time and the
   coefficient of performance per day over a month, a bar per day, and then
@@ -574,9 +577,10 @@ it is never out of date. Each heat pump gets four tabs.
   The day's coefficient of performance is the pump's own figure where its
   energy counters give one, and the integration's estimate in its place where
   they do not, never both.
-  Both charts of the coefficient of performance draw the outdoor temperature
-  beside it on an axis of its own, °C on the right, since on an air to water
-  heat pump the one follows the other.
+  Both charts of the coefficient of performance, and the energy per day,
+  draw the outdoor temperature beside them on an axis of its own, °C on the
+  right, since on an air to water heat pump the coefficient follows it, and
+  the energy a house needs follows it on any heat pump.
 - **All values.** The full list with a search field over it, every value the
   installation offers, the display's own pages among them under the names the
   panel prints. Nothing is left out here whatever it reads, which makes it the

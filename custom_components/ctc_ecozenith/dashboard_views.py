@@ -122,6 +122,8 @@ _COP_REASON = ("skäl", "reason")
 #: out a reading only ever zero passes it over.
 _SHARE_PREFIX = "aux_share_"
 _STORY_PREFIXES = (_COP_PREFIX, _SHARE_PREFIX)
+#: Readings whose zero is an answer rather than hardware that is missing.
+_ANSWERS_AT_ZERO = (_SHARE_PREFIX, "delta_t_")
 
 
 def _hidden_states(key: str) -> list[str]:
@@ -246,7 +248,7 @@ _CONTROL_GROUPS = (
 _READINGS = (
     ("temperatures", "mdi:thermometer",
      ("outdoor_temp", "room_temp_1", "set_room_1", "hs1_flow", "hs1_flow_setpoint",
-      "return_temp", "radiator_temp", "room_temp_2", "hp1_outdoor_temp")),
+      "return_temp", "delta_t_heating", "radiator_temp", "room_temp_2", "hp1_outdoor_temp")),
     ("hot_water", "mdi:water-boiler",
      ("dhw_temp", "dhw_capacity", "set_dhw_mode", "dhw_lower_temp", "dhw_stop_temp",
       "tank_lower_setpoint", "set_extra_dhw", "dhw_circulation", "dhw_temp_raw")),
@@ -264,6 +266,7 @@ _READINGS = (
 _TECHNICAL = (
     ("compressor", "mdi:heat-pump-outline",
      ("hp1_rps", "hp1_charge_pump", "hp1_brine_pump", "hp1_fan", "hp1_in", "hp1_out",
+      "delta_t_heatpump",
       "hp1_brine_in", "hp1_brine_out", "hp1_discharge", "hp1_suction",
       "hp1_high_pressure", "hp1_low_pressure", "compressor_hours",
       "compressor_hours_24h", "degree_minutes", "hp1_defrost_timer")),
@@ -303,6 +306,10 @@ _GRAPHS = (
     # How well the heating curve is followed: the flow against its setpoint,
     # with the outdoor temperature the setpoint is worked out from.
     ("graph_flow", "history", ("hs1_flow", "hs1_flow_setpoint", "outdoor_temp")),
+    # How much the water gives off in the house and takes up in the heat pump
+    # (GitHub issue 2): two differences in kelvin, in a graph of their own,
+    # since Home Assistant's history graph gives each unit a chart of its own.
+    ("graph_delta_t", "history", ("delta_t_heating", "delta_t_heatpump")),
     ("graph_compressor", "history", ("hp1_rps", "degree_minutes")),
     # The day's coefficient of performance as it moved through the day: the
     # pump's own figure where it reports one, else the estimate in its place
@@ -319,8 +326,8 @@ _GRAPHS = (
 #: show, so the tab adds something rather than opening with the same picture.
 _OVERVIEW_GRAPHS = ("graph_temps", "graph_pump")
 _PERFORMANCE_GRAPHS = (
-    "graph_flow", "graph_compressor", "graph_cop_today", "graph_energy", "graph_runtime",
-    "graph_cop",
+    "graph_flow", "graph_delta_t", "graph_compressor", "graph_cop_today", "graph_energy",
+    "graph_runtime", "graph_cop",
 )
 #: The coefficients of performance the heat pump's own energy counters give,
 #: every span of them: one that reads a number says the pump reports one.
@@ -341,8 +348,14 @@ _GRAPH_STAND_INS = {"graph_cop_today": ("cop_estimate_day",)}
 #: temperature alone, and the graph hides with its own lines.
 _GRAPH_COMPANIONS = {
     "graph_cop_today": ("outdoor_temp",),
+    "graph_energy": ("outdoor_temp",),
     "graph_cop": ("outdoor_temp",),
 }
+#: The left axis of a chart that draws something other than a coefficient of
+#: performance there: its unit, and the decimals its figures are written with.
+#: The energy a day is the house's need of heat against the weather (GitHub
+#: issue 3), which is what the outdoor temperature beside it is for.
+_CHART_LEFT = {"graph_energy": ("kWh", 1)}
 #: The line a graph's heading promises, where it has one: without it, because
 #: the installation lacks the entity or has only ever read it as zero, the
 #: graph is left out rather than drawn under a heading that promises more. The
@@ -438,6 +451,7 @@ TEXT = {
         "graph_temps": "Temperaturer det senaste dygnet",
         "graph_pump": "Pumpen det senaste dygnet",
         "graph_flow": "Framledning och börvärde det senaste dygnet",
+        "graph_delta_t": "Temperaturdifferenser det senaste dygnet",
         "graph_compressor": "Kompressorn det senaste dygnet",
         "graph_cop_today": "Värmefaktor det senaste dygnet",
         "chart_empty": "Inga värden att visa ännu.",
@@ -553,6 +567,7 @@ TEXT = {
         "graph_temps": "Temperatures over the last day",
         "graph_pump": "The pump over the last day",
         "graph_flow": "Flow and setpoint over the last day",
+        "graph_delta_t": "Temperature differences over the last day",
         "graph_compressor": "The compressor over the last day",
         "graph_cop_today": "COP over the last day",
         "chart_empty": "No values to show yet.",
@@ -910,9 +925,12 @@ class _Builder:
             for page in self.pages for value in page.get("values") or []
         }
         # A share of auxiliary heat at zero is an answer, never missing
-        # hardware, so it is never among the readings left out for it.
+        # hardware, so it is never among the readings left out for it, and
+        # nor is a temperature difference of zero, which the sensor gives
+        # only where both its temperatures have read something else.
         self.unused = {
-            key for key in pump.get("unused") or [] if not str(key).startswith(_SHARE_PREFIX)
+            key for key in pump.get("unused") or []
+            if not str(key).startswith(_ANSWERS_AT_ZERO)
         }
         self.placed: set[str] = set()
         #: The language the explanations are given in: the language of the
@@ -1102,15 +1120,20 @@ class _Builder:
         day over a month with the day's mean temperature as a line, as the
         statistics graph drew the days.
         """
+        # A day's figure is the statistic the graph is about: the mean of a
+        # coefficient, the change of an energy counter. The temperature beside
+        # it is always the day's mean.
+        stat = {} if kind == "history" else {"stat": kind}
         series = [
-            {**(e if isinstance(e, dict) else {"entity": e}), "axis": "cop"} for e in entities
+            {**(e if isinstance(e, dict) else {"entity": e}), "axis": "cop", **stat}
+            for e in entities
         ]
         for key in _GRAPH_COMPANIONS[graph_id]:
             entity = self._graph_entity(key)
             if entity is not None:
                 series.append(
                     {**(entity if isinstance(entity, dict) else {"entity": entity}),
-                     "axis": "temperature"}
+                     "axis": "temperature", **({} if kind == "history" else {"stat": "mean"})}
                 )
         chart: dict[str, Any] = {
             "type": CHART_CARD,
@@ -1118,6 +1141,8 @@ class _Builder:
             "series": series,
             "empty": self.text["chart_empty"],
         }
+        if graph_id in _CHART_LEFT:
+            chart["left_unit"], chart["left_decimals"] = _CHART_LEFT[graph_id]
         if kind == "history":
             chart.update({"mode": "history", "hours": GRAPH_HOURS})
         else:

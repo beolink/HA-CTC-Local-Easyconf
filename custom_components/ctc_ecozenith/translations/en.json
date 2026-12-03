@@ -416,6 +416,12 @@
       "degree_minutes": {
         "name": "Degree minutes"
       },
+      "delta_t_heating": {
+        "name": "Heating system temperature difference"
+      },
+      "delta_t_heatpump": {
+        "name": "Heat pump temperature difference"
+      },
       "dhw_capacity": {
         "name": "Hot water capacity"
       },

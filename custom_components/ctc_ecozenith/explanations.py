@@ -685,6 +685,28 @@ CONTROL: dict[str, Text] = {
 
 #: Worked out by the integration rather than read.
 DERIVED: dict[str, Text] = {
+    "delta_t_heating": Text(
+        "Framledning VS1 minus Returtemperatur: hur mycket vattnet svalnar på vägen genom "
+        "radiatorerna eller golvvärmen. En stor skillnad betyder lite vatten som ger av mycket "
+        "värme, en liten mycket vatten eller ett hus som tar emot lite. I kelvin, eftersom det "
+        "är en skillnad och ingen temperatur. Tom så länge någon av temperaturerna aldrig har "
+        "visat annat än noll, eftersom CTC svarar noll för en givare som saknas.",
+        "Flow HS1 minus Return temperature: how much the water cools on its way through the "
+        "radiators or the floor heating. A large difference means little water giving off much "
+        "heat, a small one much water or a house taking little. In kelvin, since it is a "
+        "difference and no temperature. Empty as long as either temperature has never read "
+        "anything but zero, since CTC answers zero for a sensor that is not fitted.",
+    ),
+    "delta_t_heatpump": Text(
+        "Värmepump ut minus Värmepump in: hur mycket värmepumpen värmer vattnet som går "
+        "igenom den. Står kompressorn stilla närmar sig skillnaden noll. I kelvin, eftersom det "
+        "är en skillnad och ingen temperatur. Tom så länge någon av temperaturerna aldrig har "
+        "visat annat än noll, som på en anläggning utan ansluten värmepump.",
+        "Heat pump out minus Heat pump in: how much the heat pump warms the water going through "
+        "it. While the compressor stands still the difference nears zero. In kelvin, since it "
+        "is a difference and no temperature. Empty as long as either temperature has never read "
+        "anything but zero, as on an installation with no heat pump connected.",
+    ),
     "compressor_running": Text(
         "Till när värmepumpens status är till värme, till kyla eller till varmvatten.",
         "On while the heat pump's status is heating, cooling or hot water.",
@@ -1549,6 +1571,14 @@ _SOURCES: dict[str, Text] = {
     **dict.fromkeys(
         ("last_start", "starts_today", "last_run", "defrosts_today", "last_defrost"),
         _DERIVED_FROM_TRANSITIONS,
+    ),
+    "delta_t_heating": Text(
+        "Räknas fram ur Framledning VS1 och Returtemperatur, Modbus-register 62011 och 62015",
+        "Worked out from Flow HS1 and Return temperature, Modbus registers 62011 and 62015",
+    ),
+    "delta_t_heatpump": Text(
+        "Räknas fram ur Värmepump ut och Värmepump in, Modbus-register 62037 och 62027",
+        "Worked out from Heat pump out and Heat pump in, Modbus registers 62037 and 62027",
     ),
     "mean_run_24h": Text(
         "Räknas ur Modbus-register 62234 och displayens Antal starter /24 h",

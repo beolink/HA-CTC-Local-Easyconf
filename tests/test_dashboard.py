@@ -376,13 +376,19 @@ def test_performance_opens_with_the_graphs_and_then_every_reading(dashboard_view
         "Om enheten",
     ]
     assert all(s.get("column_span") == 2 for s in sections[:6])
+    # The energy a day as bars of what each counter grew by, in kWh on the
+    # left axis, with the day's mean outdoor temperature on the right (GitHub
+    # issue 3): the house's need of heat against the weather.
     energy = _section(sections, "Energi per dygn")["cards"][1]
-    assert energy["type"] == "statistics-graph"
-    assert energy["chart_type"] == "bar" and energy["stat_types"] == ["change"]
-    assert energy["period"] == "day" and energy["days_to_show"] == 30
-    assert energy["entities"] == [
+    assert energy["type"] == CHART and energy["mode"] == "days" and energy["days"] == 30
+    assert energy["left_unit"] == "kWh" and energy["left_decimals"] == 1
+    assert _lines(energy, "cop") == [
         pump["entities"][key]
         for key in ("p30_avgiven_varme_totalt", "compressor_kwh", "immersion_kwh")
+    ]
+    assert {s["stat"] for s in energy["series"] if s["axis"] == "cop"} == {"change"}
+    assert [(s["entity"], s["stat"]) for s in energy["series"] if s["axis"] == "temperature"] == [
+        (pump["entities"]["outdoor_temp"], "mean")
     ]
     # A bar per day: each day is one number, and a line drew values between
     # the days that were never there (V4). The page's own chart, which draws
@@ -391,6 +397,51 @@ def test_performance_opens_with_the_graphs_and_then_every_reading(dashboard_view
     assert cop["type"] == CHART and cop["mode"] == "days" and cop["days"] == 30
     assert _lines(cop, "cop") == [pump["entities"]["cop_day"]]
     assert _lines(cop, "temperature") == [pump["entities"]["outdoor_temp"]]
+    assert {s["stat"] for s in cop["series"]} == {"mean"} and "left_unit" not in cop
+
+
+DELTA_T = "Temperaturdifferenser det senaste dygnet"
+
+
+def _with_delta_t(pump: dict) -> dict:
+    pump = {**pump, "entities": {**pump["entities"]}, "names": {**pump["names"]}}
+    for key, name in (
+        ("delta_t_heating", "Temperaturdifferens värmesystem"),
+        ("delta_t_heatpump", "Temperaturdifferens värmepump"),
+    ):
+        pump["entities"][key] = f"sensor.ctc_ecozenith_i255_{key}"
+        pump["names"][key] = name
+    return pump
+
+
+def test_the_temperature_differences_have_a_graph_and_a_row_each(dashboard_views, pumps):
+    """GitHub issue 2: across the heating system beside the return, across the heat pump
+    beside its water in and out, and the two over the day under the flow."""
+    pump = _with_delta_t(pumps["vsh"])
+    sections = _tab(dashboard_views, pump, "performance")
+    headings = _headings(sections)
+    assert headings.index(DELTA_T) == headings.index(
+        "Framledning och börvärde det senaste dygnet"
+    ) + 1
+    graph = _section(sections, DELTA_T)["cards"][1]
+    assert graph["type"] == "history-graph" and graph["hours_to_show"] == 24
+    assert [e["entity"] for e in graph["entities"]] == [
+        pump["entities"]["delta_t_heating"], pump["entities"]["delta_t_heatpump"],
+    ]
+    temperatures = _keys(pump, _section(sections, "Temperaturer"))
+    assert temperatures.index("delta_t_heating") == temperatures.index("return_temp") + 1
+    compressor = _keys(pump, _section(sections, "Kompressor och köldkrets"))
+    assert compressor.index("delta_t_heatpump") == compressor.index("hp1_out") + 1
+
+
+def test_a_temperature_difference_of_zero_is_an_answer(dashboard_views, pumps):
+    """The sensor is unknown where its temperatures never read anything but zero, so a
+    zero it does give is a real one and is not left out as missing hardware."""
+    pump = _with_delta_t(pumps["vsh"])
+    pump["unused"] = [*pump.get("unused", []), "delta_t_heating", "delta_t_heatpump"]
+    sections = _tab(dashboard_views, pump, "performance")
+    assert DELTA_T in _headings(sections)
+    assert "delta_t_heating" in _keys(pump, _section(sections, "Temperaturer"))
 
 
 COP_TODAY = "Värmefaktor det senaste dygnet"
@@ -792,6 +843,9 @@ def _source(name):
 
 def test_every_key_on_the_page_is_a_unique_id_the_integration_creates(dashboard_views, const):
     created = {d.key for d in const.MODBUS_SENSORS + const.MODBUS_SETTINGS}
+    # The temperature differences (GitHub issue 2), a table in const.py.
+    assert "unique_id(runtime.device, delta.key)" in _source("sensor.py")
+    created |= {d.key for d in load("delta_t").DELTA_T_SENSORS}
     created |= {r.key for r in const.CONTROL_NUMBERS + const.CONTROL_SELECTS}
     created |= set(re.findall(r'DerivedBinary\(\s*"([a-z0-9_]+)"', _source("binary_sensor.py")))
     identity = re.search(r"IDENTITY_ROWS = \((.*?)\n\)", _source("sensor.py"), re.S)

@@ -57,6 +57,20 @@ def test_the_days_are_read_as_their_means_from_the_start_of_each_day():
 
 
 @node
+def test_an_energy_counters_day_is_what_it_grew_by():
+    """GitHub issue 3: a day's bar of energy is the statistic's change, not its mean."""
+    answer = {"sensor.kwh": [{"start": 1000, "mean": None, "change": 41.3}]}
+    assert _run(f"h.dayPoints({json.dumps(answer)}, 'sensor.kwh', 'change')") == [[1000, 41.3]]
+    series = [
+        {"entity": "a", "stat": "change"}, {"entity": "b", "stat": "change"},
+        {"entity": "c", "stat": "mean"},
+    ]
+    assert _run(f"h.statTypes({json.dumps(series)})") == ["change", "mean"]
+    # A chart from before the word asks for the means, as it did.
+    assert _run("h.statTypes([{entity: 'a'}, {entity: 'b'}])") == ["mean"]
+
+
+@node
 def test_the_left_axis_takes_round_steps_and_a_bar_chart_starts_at_zero():
     assert _run("h.niceScale(2.55, 2.74, 5)")["ticks"] == [2.55, 2.6, 2.65, 2.7, 2.75]
     assert _run("h.niceScale(2.5, 3.2, 5, true)")["ticks"] == [0, 1, 2, 3, 4]
@@ -129,3 +143,11 @@ def test_the_chart_writes_no_html():
     source = CHART.read_text(encoding="utf-8")
     assert "innerHTML" not in source and "insertAdjacentHTML" not in source
     assert 'customElements.define("ctc-ecozenith-cop-chart"' in source
+
+
+def test_the_left_axis_says_its_unit_and_writes_its_decimals():
+    """kWh with a decimal for the energy (GitHub issue 3), COP with two by default."""
+    source = CHART.read_text(encoding="utf-8")
+    assert 'left.textContent = config.left_unit || "COP";' in source
+    assert "this._config.left_decimals : 2" in source
+    assert "types: statTypes(this._config.series)" in source

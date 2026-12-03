@@ -1,19 +1,26 @@
-/* CTC Local Easyconf: the coefficient of performance beside the outdoor temperature.
+/* CTC Local Easyconf: the coefficient of performance, or the energy, beside the
+ * outdoor temperature.
  *
  * Served by the integration at /ctc_ecozenith/ctc-ecozenith-chart.js and loaded into
  * the frontend beside the page's cards. One card:
  *
- *   custom:ctc-ecozenith-cop-chart   the coefficient of performance on the left axis
- *                                    and the outdoor temperature in °C on the right,
- *                                    in one chart: over the last hours as lines
- *                                    ("history"), or a bar a day with the day's mean
- *                                    temperature as a line over them ("days")
+ *   custom:ctc-ecozenith-cop-chart   the coefficient of performance, or the energy a
+ *                                    day in kWh (left_unit), on the left axis and the
+ *                                    outdoor temperature in °C on the right, in one
+ *                                    chart: over the last hours as lines ("history"),
+ *                                    or a bar a day with the day's mean temperature
+ *                                    as a line over them ("days")
  *
  * Home Assistant's own graphs cannot draw the two together: the history graph puts
  * each unit in a chart of its own, one under the other, and the statistics graph
  * draws both on one axis with no unit at all. On an air to water heat pump the
- * coefficient of performance follows the outdoor temperature closely, which is
- * what the two axes are for.
+ * coefficient of performance follows the outdoor temperature closely, and the
+ * energy a day of any heat pump follows the house's need of heat, which is what
+ * the two axes are for.
+ *
+ * A day's bar is the statistic its series names: "mean" (the default) for a
+ * coefficient, "change" for an energy counter, what it grew by that day. The
+ * temperature's line is always the day's mean.
  *
  * The figures are read over the websocket as Home Assistant's own graphs read them:
  * history/history_during_period for the lines, recorder/statistics_during_period
@@ -67,11 +74,12 @@
   }
 
   /** One statistic's days, as recorder/statistics_during_period answers:
-   *  [[start of the day in ms, mean or null], ...]. */
-  function dayPoints(answer, statisticId) {
+   *  [[start of the day in ms, the day's `stat` or null], ...], the mean
+   *  unless another is named. */
+  function dayPoints(answer, statisticId, stat = "mean") {
     const rows = (answer && answer[statisticId]) || [];
     return rows
-      .map((row) => [numberOf(row.start), numberOf(row.mean)])
+      .map((row) => [numberOf(row.start), numberOf(row[stat])])
       .filter((row) => row[0] !== null)
       .sort((a, b) => a[0] - b[0]);
   }
@@ -215,6 +223,16 @@
     }).format(value);
   }
 
+  /** The statistics a chart's days ask for: each series' own, once. */
+  function statTypes(series) {
+    const types = [];
+    for (const s of series) {
+      const stat = s.stat || "mean";
+      if (!types.includes(stat)) types.push(stat);
+    }
+    return types;
+  }
+
   /** The start of the local day `days` before the one `now` is in. */
   function dayStart(now, days) {
     const start = new Date(now);
@@ -238,7 +256,7 @@
     if (typeof module !== "undefined") {
       module.exports = {
         historyPoints, dayPoints, niceScale, alignedScale, widened, decimalsFor, extent, stepPath, dayLine, valueAt,
-        figure, dayStart, dayAfter,
+        figure, dayStart, dayAfter, statTypes,
       };
     }
     return;
@@ -364,12 +382,12 @@
             end_time: new Date(now).toISOString(),
             statistic_ids: ids,
             period: "day",
-            types: ["mean"],
+            types: statTypes(this._config.series),
           });
           this._data = {
             start,
             end: dayStart(now, -1),
-            series: this._config.series.map((s) => dayPoints(answer, s.entity)),
+            series: this._config.series.map((s) => dayPoints(answer, s.entity, s.stat || "mean")),
           };
         } else {
           const hours = Number(this._config.hours) || 24;
@@ -465,7 +483,7 @@
         }
       }
       const left = svg("text", { class: "unit", x: PAD.left - 6, y: 12, "text-anchor": "end" });
-      left.textContent = config.cop_unit || "COP";
+      left.textContent = config.left_unit || "COP";
       chart.appendChild(left);
       if (temperature.length) {
         const right = svg("text", { class: "unit", x: PAD.left + plotWidth + 6, y: 12, "text-anchor": "start" });
@@ -575,8 +593,7 @@
           const dot = document.createElement("i");
           dot.style.background = this._colour(s, index);
           const temperatureRow = s.axis === "temperature";
-          row.append(dot, `${s.name || s.entity}: ${figure(value, locale, temperatureRow ? 1 : 2)}${
-            temperatureRow && value !== null ? ` ${config.temperature_unit || "°C"}` : ""}`);
+          row.append(dot, `${s.name || s.entity}: ${this._written(s, value)}`);
           tip.appendChild(row);
         });
         tip.hidden = false;
@@ -594,6 +611,19 @@
       chart.addEventListener("pointerleave", hide);
     }
 
+    /** A series' figure as the tip and the legend write it: the temperature
+     *  to a tenth with its unit, the left axis's figures as the chart says. */
+    _written(series, value) {
+      const locale = this._locale;
+      if (series.axis === "temperature") {
+        return `${figure(value, locale, 1)}${
+          value !== null ? ` ${this._config.temperature_unit || "°C"}` : ""}`;
+      }
+      const digits = Number.isInteger(this._config.left_decimals) ? this._config.left_decimals : 2;
+      const unit = this._config.left_unit;
+      return `${figure(value, locale, digits)}${unit && value !== null ? ` ${unit}` : ""}`;
+    }
+
     _colour(series, index) {
       if (series.axis === "temperature") return TEMPERATURE_COLOUR;
       const n = this._config.series.slice(0, index).filter((s) => s.axis !== "temperature").length;
@@ -604,7 +634,6 @@
     _legend(data) {
       const legend = document.createElement("div");
       legend.className = "legend";
-      const locale = this._locale;
       this._config.series.forEach((s, index) => {
         const item = document.createElement("span");
         const temperature = s.axis === "temperature";
@@ -614,8 +643,7 @@
         const points = data.series[index].filter(([, v]) => v !== null);
         const last = points.length ? points[points.length - 1][1] : null;
         const value = document.createElement("b");
-        value.textContent = `${figure(last, locale, temperature ? 1 : 2)}${
-          temperature && last !== null ? ` ${this._config.temperature_unit || "°C"}` : ""}`;
+        value.textContent = this._written(s, last);
         item.append(swatch, s.name || s.entity, value);
         legend.appendChild(item);
       });

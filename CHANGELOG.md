@@ -3,10 +3,31 @@
 The notes of a release are its tag's message, as the README says under
 Releases. This file collects what is on its way into the next release.
 
-## Unreleased
+## 0.33.0 (2026-12-03)
 
 ### Added
 
+- **The temperature differences across the heating system and across the heat
+  pump** (GitHub issue 2), as two sensors: *Heating system temperature
+  difference* (*Temperaturdifferens värmesystem*), Flow HS1 minus Return
+  temperature, and *Heat pump temperature difference* (*Temperaturdifferens
+  värmepump*), Heat pump out minus Heat pump in. In kelvin and without the
+  temperature device class, since a difference is no temperature: Home
+  Assistant would turn 5 °C into 41 °F for someone who reads Fahrenheit.
+  Kept as statistics. A difference is unknown while either of its
+  temperatures has never read anything but zero, CTC's answer for a sensor
+  that is not fitted, so a unit without a heat pump connected shows no 0.0 K
+  across one. On the CTC page each stands beside the temperatures it comes
+  from, and the performance tab draws the two over the last day under the
+  flow and its setpoint.
+- **The outdoor temperature beside the energy a day** (GitHub issue 3), in the
+  same chart on an axis of its own, as on the two charts of the coefficient
+  of performance since 0.31.0: the energy in kWh on the left, a bar per
+  counter and day, the day's mean outdoor temperature in °C on the right. The
+  energy a day follows the house's need of heat, and the need follows the
+  weather. The chart is now the integration's own card in place of Home
+  Assistant's statistics graph, reading what each counter grew by that day
+  as the statistics graph did.
 - The daily report sends the count of failed register reads split in two as
   well, `line_errors` and `block_errors` beside the unchanged total: rounds
   that lost the connection, and register blocks that stayed silent while the
@@ -15,6 +36,13 @@ Releases. This file collects what is on its way into the next release.
   costs nothing, so it cannot reach three figures a day on its own, while a
   line that keeps dropping is counted again every round. *Download
   diagnostics* carries the same two counts.
+
+## 0.32.0 (2026-11-22)
+
+### Added
+
+- The daily report says why an entry did not start, as a code from a closed
+  list, never Home Assistant's own wording.
 
 ### Fixed
 

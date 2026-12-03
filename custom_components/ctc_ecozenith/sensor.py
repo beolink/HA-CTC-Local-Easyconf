@@ -61,6 +61,7 @@ from .cop_estimate import (
     METHOD_CARNOT,
     estimate_for,
 )
+from .delta_t import DELTA_T_SENSORS, DeltaT, delta_t
 from .entity import async_switch_on_new_defaults
 from .explanations import ESTIMATE_REASONS
 from .keys import prefix_of, previous_keys, unique_id
@@ -135,6 +136,14 @@ async def async_setup_entry(
         CtcModbusSensor(runtime, description)
         for description in runtime.modbus.descriptions
     ]
+    # The differences across the heating system and across the heat pump, from
+    # the Modbus readings every model has (GitHub issue 2).
+    readings = {description.key for description in runtime.modbus.descriptions}
+    entities.extend(
+        CtcDeltaTSensor(runtime, delta)
+        for delta in DELTA_T_SENSORS
+        if delta.warm in readings and delta.cold in readings
+    )
     if runtime.web is not None:
         _async_remove_vanished_rows(hass, entry, runtime)
         # A row that reads CTC's marker for a sensor that is not fitted, and
@@ -325,6 +334,45 @@ class CtcModbusSensor(CoordinatorEntity, SensorEntity):
         """
         code = getattr(self.coordinator, "unknown_codes", {}).get(self._description.key)
         return with_english({"kod": code}) if code is not None else None
+
+
+class CtcDeltaTSensor(CoordinatorEntity, SensorEntity):
+    """The difference between two of the Modbus temperatures, in kelvin (GitHub issue 2).
+
+    In kelvin and without the temperature device class, since a difference
+    is no temperature: Home Assistant would show 5 °C to someone who reads
+    Fahrenheit as 41 °F. Unknown while either temperature has never read as
+    anything but zero on this installation (delta_t.py).
+    """
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:thermometer-chevron-up"
+    _attr_native_unit_of_measurement = "K"
+    _attr_suggested_display_precision = 1
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, runtime, delta: DeltaT) -> None:
+        super().__init__(runtime.modbus)
+        self._runtime = runtime
+        self._delta = delta
+        self._attr_unique_id = unique_id(runtime.device, delta.key)
+        self._attr_translation_key = delta.key
+        self._attr_device_info = runtime.device
+
+    @property
+    def native_value(self) -> float | None:
+        return delta_t(
+            self.coordinator.data, self._delta, getattr(self._runtime, "seen", None)
+        )
+
+    @property
+    def available(self) -> bool:
+        data = self.coordinator.data or {}
+        return (
+            self.coordinator.last_update_success
+            and self._delta.warm in data
+            and self._delta.cold in data
+        )
 
 
 class CtcDisplaySensor(CoordinatorEntity, SensorEntity):
