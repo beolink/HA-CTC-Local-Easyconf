@@ -927,7 +927,7 @@ class _Builder:
         # A share of auxiliary heat at zero is an answer, never missing
         # hardware, so it is never among the readings left out for it, and
         # nor is a temperature difference of zero, which the sensor gives
-        # only where both its temperatures have read something else.
+        # only where neither of its temperatures reads zero.
         self.unused = {
             key for key in pump.get("unused") or []
             if not str(key).startswith(_ANSWERS_AT_ZERO)

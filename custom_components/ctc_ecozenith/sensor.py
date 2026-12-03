@@ -341,8 +341,8 @@ class CtcDeltaTSensor(CoordinatorEntity, SensorEntity):
 
     In kelvin and without the temperature device class, since a difference
     is no temperature: Home Assistant would show 5 °C to someone who reads
-    Fahrenheit as 41 °F. Unknown while either temperature has never read as
-    anything but zero on this installation (delta_t.py).
+    Fahrenheit as 41 °F. Unknown while either temperature reads exactly zero,
+    which is no reading (delta_t.py).
     """
 
     _attr_has_entity_name = True
@@ -353,7 +353,6 @@ class CtcDeltaTSensor(CoordinatorEntity, SensorEntity):
 
     def __init__(self, runtime, delta: DeltaT) -> None:
         super().__init__(runtime.modbus)
-        self._runtime = runtime
         self._delta = delta
         self._attr_unique_id = unique_id(runtime.device, delta.key)
         self._attr_translation_key = delta.key
@@ -361,9 +360,7 @@ class CtcDeltaTSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        return delta_t(
-            self.coordinator.data, self._delta, getattr(self._runtime, "seen", None)
-        )
+        return delta_t(self.coordinator.data, self._delta)
 
     @property
     def available(self) -> bool:

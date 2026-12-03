@@ -689,23 +689,23 @@ DERIVED: dict[str, Text] = {
         "Framledning VS1 minus Returtemperatur: hur mycket vattnet svalnar på vägen genom "
         "radiatorerna eller golvvärmen. En stor skillnad betyder lite vatten som ger av mycket "
         "värme, en liten mycket vatten eller ett hus som tar emot lite. I kelvin, eftersom det "
-        "är en skillnad och ingen temperatur. Tom så länge någon av temperaturerna aldrig har "
-        "visat annat än noll, eftersom CTC svarar noll för en givare som saknas.",
+        "är en skillnad och ingen temperatur. Tom medan någon av temperaturerna läser exakt noll, "
+        "eftersom CTC svarar noll för en givare som saknas eller inte svarar.",
         "Flow HS1 minus Return temperature: how much the water cools on its way through the "
         "radiators or the floor heating. A large difference means little water giving off much "
         "heat, a small one much water or a house taking little. In kelvin, since it is a "
-        "difference and no temperature. Empty as long as either temperature has never read "
-        "anything but zero, since CTC answers zero for a sensor that is not fitted.",
+        "difference and no temperature. Empty while either temperature reads exactly zero, "
+        "since CTC answers zero for a sensor that is not fitted or does not answer.",
     ),
     "delta_t_heatpump": Text(
         "Värmepump ut minus Värmepump in: hur mycket värmepumpen värmer vattnet som går "
         "igenom den. Står kompressorn stilla närmar sig skillnaden noll. I kelvin, eftersom det "
-        "är en skillnad och ingen temperatur. Tom så länge någon av temperaturerna aldrig har "
-        "visat annat än noll, som på en anläggning utan ansluten värmepump.",
+        "är en skillnad och ingen temperatur. Tom medan någon av temperaturerna läser exakt noll, "
+        "som när ingen värmepump är ansluten eller den inte svarar styrenheten.",
         "Heat pump out minus Heat pump in: how much the heat pump warms the water going through "
         "it. While the compressor stands still the difference nears zero. In kelvin, since it "
-        "is a difference and no temperature. Empty as long as either temperature has never read "
-        "anything but zero, as on an installation with no heat pump connected.",
+        "is a difference and no temperature. Empty while either temperature reads exactly zero, "
+        "as when no heat pump is connected or it does not answer the controller.",
     ),
     "compressor_running": Text(
         "Till när värmepumpens status är till värme, till kyla eller till varmvatten.",

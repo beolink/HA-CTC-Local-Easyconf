@@ -3,6 +3,17 @@
 The notes of a release are its tag's message, as the README says under
 Releases. This file collects what is on its way into the next release.
 
+## 0.33.1 (2026-12-03)
+
+### Fixed
+
+- A temperature difference is unknown while either of its temperatures reads
+  exactly zero, rather than only while either has never read anything else.
+  The i550 Pro at PT reads 0.0 into and out of its heat pump while the heat
+  pump is not talking to the controller, although both have read real
+  temperatures before, and 0.33.0 showed 0.0 K across it. Water in a heating
+  circuit is never at exactly 0 °C.
+
 ## 0.33.0 (2026-12-03)
 
 ### Added

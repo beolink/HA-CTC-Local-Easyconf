@@ -38,19 +38,18 @@ def _number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def delta_t(data: Mapping[str, Any] | None, delta: DeltaT, seen: Any = None) -> float | None:
+def delta_t(data: Mapping[str, Any] | None, delta: DeltaT) -> float | None:
     """``warm`` minus ``cold`` from one round's readings, to a tenth, or None.
 
-    None where either is missing or no number, and where ``seen`` (seen.py,
-    the installation's record of what has ever been other than zero) has
-    never had either of them: CTC answers with a clean zero for a sensor that
-    is not fitted, and the difference of two such zeros, or of a reading and
-    such a zero, would be a figure about nothing.
+    None where either is missing or no number, and where either reads exactly
+    zero. CTC answers with a clean zero for a sensor that is not fitted, and
+    the i550 Pro at PT reads 0.0 into and out of a heat pump that has given
+    real temperatures before, while the heat pump is not talking to it. Water
+    in a heating circuit is never at exactly 0 °C, so a zero on either side is
+    no reading, and a difference with it would be a figure about nothing.
     """
     data = data or {}
     warm, cold = data.get(delta.warm), data.get(delta.cold)
-    if not (_number(warm) and _number(cold)):
-        return None
-    if seen is not None and not {delta.warm, delta.cold} <= set(seen.keys):
+    if not (_number(warm) and _number(cold)) or warm == 0 or cold == 0:
         return None
     return round(warm - cold, 1)

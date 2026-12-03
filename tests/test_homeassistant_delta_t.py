@@ -3,8 +3,8 @@
 One i255 on Modbus alone. The heating circuit reads 44.0 °C out and 40.0 °C
 back, the heat pump 44.5 °C in and 49.8 °C out: the two sensors read 4.0 K and
 5.3 K, in kelvin with no device class, kept as statistics. A heat pump that is
-not fitted reads 0 in and out, and its difference is then unknown rather than
-0.0 K.
+not fitted, or not answering, reads 0 in and out, and its difference is then
+unknown rather than 0.0 K.
 
 Shares the stand-ins and fixtures of test_homeassistant.py and runs the same
 way, from a virtual environment that has Home Assistant and
