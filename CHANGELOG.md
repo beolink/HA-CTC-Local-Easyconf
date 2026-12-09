@@ -16,6 +16,13 @@ Releases. This file collects what is on its way into the next release.
   faults faster, so we would be glad if you tick it; it can be changed any
   time under Configure.
 
+### Fixed
+- **Ready for Home Assistant 2026.12.** Home Assistant 2026.12 noted in its
+  log that the integration read and wrote the heat pump's device information
+  the old way, which stops working in 2027.12. On 2026.12 the diagnostics
+  download also came without its device section. Both are fixed; the device,
+  its entities and their names are unchanged.
+
 ## 0.33.1 (2026-12-03)
 
 ### Fixed

@@ -32,7 +32,7 @@ from .const import (
     HP_RUNNING_CODES,
     SG_NORMAL_CODE,
 )
-from .entity import async_switch_on_new_defaults
+from .entity import async_switch_on_new_defaults, device_info
 from .harvest import utcnow
 from .keys import unique_id
 
@@ -192,7 +192,7 @@ class CtcDisplayAlarm(CoordinatorEntity, BinarySensorEntity):
         super().__init__(runtime.modbus)
         self._runtime = runtime
         self._attr_unique_id = unique_id(runtime.device, "display_alarm")
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
         self._cancel_expiry: Callable[[], None] | None = None
 
     async def async_added_to_hass(self) -> None:
@@ -285,7 +285,7 @@ class CtcDerivedBinary(CoordinatorEntity, BinarySensorEntity):
         self._runtime = runtime
         self._attr_unique_id = unique_id(runtime.device, item.key)
         self._attr_translation_key = item.key
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
         if item.device_class:
             self._attr_device_class = item.device_class
         if item.icon:

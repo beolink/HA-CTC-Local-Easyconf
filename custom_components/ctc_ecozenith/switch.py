@@ -21,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import CtcConfigEntry
 from .const import CONF_DEBUG_REPORT
 from .debug_report import debug_report_on
-from .entity import async_switch_on_new_defaults
+from .entity import async_switch_on_new_defaults, device_info
 from .keys import unique_id
 
 
@@ -54,7 +54,7 @@ class CtcDebugReportSwitch(SwitchEntity):
     def __init__(self, entry: Any, runtime: Any) -> None:
         self._entry = entry
         self._attr_unique_id = unique_id(runtime.device, "debug_report")
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     @property
     def is_on(self) -> bool:

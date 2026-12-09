@@ -190,6 +190,6 @@ def test_catching_up_reads_neither_menu_nor_identity_without_a_display():
 def test_no_link_to_a_web_interface_that_did_not_answer():
     setup = _function(INIT, "async_setup_entry")
     assert (
-        "configuration_url=web_interface_url(host, web_port) if has_display(entry.data) else None"
-        in setup
+        '"configuration_url": web_interface_url(host, web_port)'
+        " if has_display(entry.data) else None" in setup
     )

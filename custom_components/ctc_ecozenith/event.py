@@ -32,7 +32,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import CtcConfigEntry
-from .entity import async_switch_on_new_defaults
+from .entity import async_switch_on_new_defaults, device_info
 from .keys import unique_id
 from .transitions import EVENT_TYPES
 
@@ -66,7 +66,7 @@ class CtcEvents(CoordinatorEntity, EventEntity):
         #: the watch stands, so nothing from before the entity existed fires.
         self._fired = self._watch.seq
         self._attr_unique_id = unique_id(runtime.device, "events")
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     @property
     def available(self) -> bool:

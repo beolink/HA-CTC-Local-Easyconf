@@ -28,7 +28,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import CtcConfigEntry
 from .attribute_names import with_english
 from .const import CONTROL_NUMBERS, ControlRegister
-from .entity import async_switch_on_new_defaults
+from .entity import async_switch_on_new_defaults, device_info
 from .keys import unique_id
 from .modbus_api import CtcModbusError
 from .overrides import pump_number
@@ -76,7 +76,7 @@ class CtcControlNumber(CoordinatorEntity, NumberEntity):
         # register's key (roadmap R23); register.name is the Swedish name,
         # which translations/sv.json carries word for word.
         self._attr_translation_key = register.key
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
         self._attr_native_min_value = register.minimum
         self._attr_native_max_value = register.maximum
         self._attr_native_step = register.step

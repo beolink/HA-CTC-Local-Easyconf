@@ -13,7 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import CtcConfigEntry
 from .attribute_names import with_english
 from .const import CONTROL_SELECTS, ControlRegister
-from .entity import async_switch_on_new_defaults
+from .entity import async_switch_on_new_defaults, device_info
 from .keys import unique_id
 from .modbus_api import CtcModbusError
 from .overrides import pump_option
@@ -66,7 +66,7 @@ class CtcControlSelect(CoordinatorEntity, SelectEntity):
         # labels and Släpp styrningen in every language, with no translation:
         # an automation or an energy manager selects them by those words.
         self._attr_translation_key = register.key
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
         self._attr_options = [RELEASE, *self._enum.values()]
         if register.icon:
             self._attr_icon = register.icon

@@ -28,15 +28,34 @@ task holds the panel until the reload has come, so it cuts no walk short.
 No base class and no timer: the platforms call one function, and only for what
 they add, so an entity this version no longer provides is never switched on to
 stand in the registry unavailable.
+
+Every entity also hands Home Assistant its device here, through
+``device_info``. The runtime keeps the heat pump's device as a plain dict of
+fields (``CtcRuntime.device``), which the integration reads and adds to as it
+learns more about the unit. Since 2026.12 Home Assistant's DeviceInfo is a
+dataclass that reports every dict-style read or write and stops taking them in
+2027.12, so it is built only at the edge, from the fields, for the entity.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 import logging
 from typing import Any
 
+from homeassistant.helpers.device_registry import DeviceInfo
+
 _LOGGER = logging.getLogger(__name__)
+
+
+def device_info(device: Mapping[str, Any]) -> DeviceInfo:
+    """The DeviceInfo an entity hands Home Assistant, from the heat pump's fields.
+
+    A new one each time, so no entity holds the runtime's own fields: those go
+    on changing as the unit is read, and Home Assistant reads an entity's
+    device only when the entity is added.
+    """
+    return DeviceInfo(**device)
 
 
 def async_switch_on_new_defaults(

@@ -62,7 +62,7 @@ from .cop_estimate import (
     estimate_for,
 )
 from .delta_t import DELTA_T_SENSORS, DeltaT, delta_t
-from .entity import async_switch_on_new_defaults
+from .entity import async_switch_on_new_defaults, device_info
 from .explanations import ESTIMATE_REASONS
 from .keys import prefix_of, previous_keys, unique_id
 from .overrides import held
@@ -290,7 +290,7 @@ class CtcModbusSensor(CoordinatorEntity, SensorEntity):
         # Swedish label in every language: automations and the history rest
         # on it.
         self._attr_translation_key = description.key
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
         self._attr_entity_registry_enabled_default = description.enabled_default
         if description.icon:
             self._attr_icon = description.icon
@@ -356,7 +356,7 @@ class CtcDeltaTSensor(CoordinatorEntity, SensorEntity):
         self._delta = delta
         self._attr_unique_id = unique_id(runtime.device, delta.key)
         self._attr_translation_key = delta.key
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     @property
     def native_value(self) -> float | None:
@@ -389,7 +389,7 @@ class CtcDisplaySensor(CoordinatorEntity, SensorEntity):
         self._value = value
         self._attr_unique_id = unique_id(runtime.device, value.key)
         self._attr_name = f"{page_title}: {value.label}" if page_title else value.label
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
         unit = value.unit
         self._attr_native_unit_of_measurement = UNITS.get(unit or "", unit)
         device_class = DEVICE_CLASSES.get(device_class_for(unit) or "")
@@ -461,7 +461,7 @@ class CtcHarvestSensor(CoordinatorEntity, SensorEntity):
     def __init__(self, runtime) -> None:
         super().__init__(runtime.web)
         self._attr_unique_id = unique_id(runtime.device, "display_harvest")
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -544,7 +544,7 @@ class CtcLastAlarmSensor(CoordinatorEntity, SensorEntity):
         super().__init__(runtime.web)
         self._runtime = runtime
         self._attr_unique_id = unique_id(runtime.device, "last_alarm")
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     @property
     def native_value(self) -> str | None:
@@ -610,7 +610,7 @@ class CtcActiveOverridesSensor(CoordinatorEntity, SensorEntity):
         super().__init__(runtime.modbus)
         self._runtime = runtime
         self._attr_unique_id = unique_id(runtime.device, "active_overrides")
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -653,7 +653,7 @@ class CtcIdentitySensor(SensorEntity):
         self._attr_unique_id = unique_id(runtime.device, key)
         self._attr_translation_key = key
         self._attr_icon = icon
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
         self._runtime = runtime
         self._read = read
         self._signal = signal
@@ -684,7 +684,7 @@ class CtcTransitionSensor(CoordinatorEntity, SensorEntity):
         self._item = item
         self._attr_unique_id = unique_id(runtime.device, item.key)
         self._attr_translation_key = item.key
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
         self._attr_icon = item.icon
         if item.kind == "timestamp":
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
@@ -737,7 +737,7 @@ class CtcMeanRunSensor(CoordinatorEntity, SensorEntity):
         self._runtime = runtime
         self._attr_unique_id = unique_id(runtime.device, MEAN_RUN_KEY)
         self._attr_translation_key = MEAN_RUN_KEY
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     def _parts(self) -> tuple[object, object]:
         minutes = (self.coordinator.data or {}).get(MINUTES_24H_KEY)
@@ -792,7 +792,7 @@ class CtcIntegratedEnergySensor(CoordinatorEntity, SensorEntity):
         self._side = side
         self._attr_unique_id = unique_id(runtime.device, f"integrated_{side}")
         self._attr_translation_key = f"integrated_{side}"
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     @property
     def native_value(self) -> float | None:
@@ -847,7 +847,7 @@ class CtcCopSensor(CoordinatorEntity, SensorEntity):
         self._span = span
         self._attr_unique_id = unique_id(runtime.device, f"cop_{span}")
         self._attr_translation_key = f"cop_{span}"
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     def _result(self):
         """The tracker's answer for this span, and nothing but this span."""
@@ -960,7 +960,7 @@ class CtcCopEstimateSensor(CoordinatorEntity, SensorEntity):
         self._span = span
         self._attr_unique_id = unique_id(runtime.device, f"cop_estimate_{span}")
         self._attr_translation_key = f"cop_estimate_{span}"
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     @property
     def native_value(self) -> float | None:
@@ -1023,7 +1023,7 @@ class CtcShareSensor(CoordinatorEntity, SensorEntity):
         self._span = span
         self._attr_unique_id = unique_id(runtime.device, f"aux_share_{span}")
         self._attr_translation_key = f"aux_share_{span}"
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     @property
     def native_value(self) -> float | None:

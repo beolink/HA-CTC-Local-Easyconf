@@ -23,7 +23,6 @@ from homeassistant.helpers import (
     issue_registry as ir,
 )
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -491,7 +490,7 @@ def _async_adopt_identity(
         "hw_version": merged.bootloader,
     }
     known = {key: value for key, value in details.items() if value is not None}
-    # The runtime's own DeviceInfo as well, so an entity added from now on,
+    # The runtime's own device fields as well, so an entity added from now on,
     # an identity sensor among them, carries the same device details.
     runtime.device.update(known)
     mac = mac_address(merged.mac)
@@ -1178,7 +1177,10 @@ class CtcRuntime:
 
     modbus: CtcModbusCoordinator
     control: CtcControlManager
-    device: DeviceInfo
+    #: The heat pump's device as the fields the registry takes, a plain dict the
+    #: integration reads and adds to as it learns the unit. Entities get a
+    #: DeviceInfo built from it (entity.device_info).
+    device: dict[str, Any]
     #: The display's client, kept whether or not any page is harvested. Its
     #: panel lock is the one thing that keeps the harvest, the menu re-read,
     #: the walk to the system information page and a "read the menu again"
@@ -1356,19 +1358,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: CtcConfigEntry) -> bool:
     # What the device and every entity are known by: the address the entry was
     # created with, kept when the address moves (keys.py, roadmap R20).
     key = device_key(entry.data)
-    device = DeviceInfo(
-        identifiers={(DOMAIN, key)},
-        manufacturer="CTC / Enertech",
-        model=f"{model} + {identity.heatpump_model}" if identity.heatpump_model else model,
+    # Plain fields rather than a DeviceInfo: Home Assistant 2026.12 made
+    # DeviceInfo a dataclass that reports every dict-style read and write, and
+    # these are read and added to below and by the catch-up.
+    device: dict[str, Any] = {
+        "identifiers": {(DOMAIN, key)},
+        "manufacturer": "CTC / Enertech",
+        "model": f"{model} + {identity.heatpump_model}" if identity.heatpump_model else model,
         # The device name becomes the prefix of every entity id, so it stays
         # short. The entry title keeps the address for telling two units apart.
-        name=f"CTC {model}",
-        serial_number=identity.serial,
-        sw_version=identity.display_firmware,
-        hw_version=identity.bootloader,
+        "name": f"CTC {model}",
+        "serial_number": identity.serial,
+        "sw_version": identity.display_firmware,
+        "hw_version": identity.bootloader,
         # No link to a web interface that did not answer at set-up (R11).
-        configuration_url=web_interface_url(host, web_port) if has_display(entry.data) else None,
-    )
+        "configuration_url": web_interface_url(host, web_port) if has_display(entry.data) else None,
+    }
     if (mac := mac_address(identity.mac)) is not None:
         # The display's MAC on the device card, and what the DHCP flow
         # recognises the unit by when it turns up at another address.

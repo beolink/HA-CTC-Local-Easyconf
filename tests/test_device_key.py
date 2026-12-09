@@ -244,7 +244,7 @@ def test_no_platform_builds_a_unique_id_of_its_own():
 
 def test_the_device_is_identified_by_the_key_and_new_entries_write_it():
     init = (COMPONENT / "__init__.py").read_text(encoding="utf-8")
-    assert "identifiers={(DOMAIN, key)}" in init
+    assert '"identifiers": {(DOMAIN, key)},' in init
     assert "key = device_key(entry.data)" in init
     flow = (COMPONENT / "config_flow.py").read_text(encoding="utf-8")
     # The address, or where a moved entry still has its key, keys.free_key's.

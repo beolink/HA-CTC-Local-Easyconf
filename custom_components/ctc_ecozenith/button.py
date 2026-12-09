@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import CtcConfigEntry
-from .entity import async_switch_on_new_defaults
+from .entity import async_switch_on_new_defaults, device_info
 from .keys import unique_id
 
 
@@ -42,7 +42,7 @@ class CtcReleaseControl(ButtonEntity):
     def __init__(self, runtime) -> None:
         self._runtime = runtime
         self._attr_unique_id = unique_id(runtime.device, "release_control")
-        self._attr_device_info = runtime.device
+        self._attr_device_info = device_info(runtime.device)
 
     async def async_press(self) -> None:
         self._runtime.control.async_release_all()

@@ -163,6 +163,12 @@ def install() -> bool:
     registry.async_get = lambda hass: _Registry()
     registry.async_entries_for_config_entry = lambda reg, entry_id: []
 
+    # Entities hand over their device as a DeviceInfo built from the runtime's
+    # plain fields (entity.device_info); before 2026.12 that was a TypedDict,
+    # which is what the stand-in is.
+    device_registry = _module("homeassistant.helpers.device_registry")
+    device_registry.DeviceInfo = dict
+
     dispatcher = _module("homeassistant.helpers.dispatcher")
     dispatcher.async_dispatcher_connect = lambda hass, signal, target: (lambda: None)
     dispatcher.async_dispatcher_send = lambda hass, signal, *args: None

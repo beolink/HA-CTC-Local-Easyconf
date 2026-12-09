@@ -1375,7 +1375,7 @@ real signatures, and builds every form that needs no network, the CTC page's
 Lovelace class and `services.yaml`, under whichever release is installed:
 
 ```sh
-pip install homeassistant==2026.9.4
+pip install homeassistant==2026.12.0
 python scripts/smoke_real_ha.py
 ```
 

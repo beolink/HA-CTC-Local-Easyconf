@@ -117,12 +117,13 @@ jobs:
   smoke-house:
     name: real Home Assistant, the houses' release
     # Pushes and pull requests meet the older of the two releases the houses
-    # this is developed on run (2026.10.0 and 2026.9.4). Raised by hand when
-    # that house is updated, together with the plugin pin in ha-tests.
+    # this is developed on run (2026.12.1 and 2026.12.0). Raised by hand when
+    # that house is updated, together with the plugin pin in ha-tests once a
+    # plugin release pins it (none pins 2026.11 or 2026.12 yet).
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     env:
-      HA_VERSION: "2026.9.4"
+      HA_VERSION: "2026.12.0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -189,8 +190,9 @@ jobs:
     # against the real classes rather than the stand-ins.
     runs-on: ubuntu-latest
     env:
-      # 0.13.367 pins Home Assistant 2026.9.4, the release smoke-house runs;
-      # the two move together.
+      # 0.13.367 pins Home Assistant 2026.9.4, the release smoke-house ran
+      # until the houses moved to 2026.12. It follows smoke-house again once a
+      # plugin release pins 2026.12.
       PLUGIN_VERSION: "0.13.367"
     steps:
       - uses: actions/checkout@v4
