@@ -301,4 +301,4 @@ def test_both_readers_ask_for_the_root_and_the_rescan_stamps_only_a_fresh_menu()
     assert "async_discover_pages(client)" in first
     before_guard, after_guard = first.split("if self._complete:")
     assert "CONF_MENU_VERSION" not in before_guard, "stämpeln ska ligga bakom villkoret"
-    assert "CONF_MENU_VERSION" in after_guard.split("return self.async_create_entry")[0]
+    assert "CONF_MENU_VERSION" in after_guard.split("return await self._async_ask_statistics(")[0]

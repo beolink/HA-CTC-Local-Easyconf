@@ -205,6 +205,9 @@ class CtcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         #: Set when "try again" is pressed on the step that says the Modbus
         #: place is taken, so a second refusal says it is still taken.
         self._busy_retry = False
+        #: The title, data and options of the entry, kept while the last
+        #: step asks about the anonymous statistics.
+        self._new_entry: tuple[str, dict[str, Any], dict[str, Any]] | None = None
 
     # ------------------------------------------------------------ entry point
 
@@ -424,7 +427,7 @@ class CtcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return await self._async_modbus_failed()
 
         if not self._display:
-            return self._create_without_display()
+            return await self._async_create_without_display()
         return await self.async_step_slow()
 
     async def _async_modbus_failed(self) -> ConfigFlowResult:
@@ -521,7 +524,7 @@ class CtcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data[CONF_SETTINGS_STEM] = settings_stem(self._settings_name)
         return data
 
-    def _create_without_display(self) -> ConfigFlowResult:
+    async def _async_create_without_display(self) -> ConfigFlowResult:
         """The entry for a heat pump on Modbus alone (roadmap R11).
 
         No pages and no menu, and the model "EcoZenith", since the display that
@@ -531,7 +534,7 @@ class CtcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         "read the menu again" under Configure that finds pages makes it a
         display entry; see CtcOptionsFlow.async_step_rescan.
         """
-        return self.async_create_entry(
+        return await self._async_ask_statistics(
             title=f"{self._model} ({self._host})",
             data=self._entry_data(),
             options={
@@ -582,7 +585,7 @@ class CtcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 options[CONF_MENU_VERSION] = await _async_version(self.hass)
             if self._root is not None:
                 options[CONF_MENU_ROOT] = self._root
-            return self.async_create_entry(
+            return await self._async_ask_statistics(
                 title=f"{self._model} ({self._host})",
                 data=self._entry_data(),
                 options=options,
@@ -601,7 +604,7 @@ class CtcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if not self._pages:
             # Modbus alone is a perfectly good entry; the display is a bonus.
-            return self.async_create_entry(
+            return await self._async_ask_statistics(
                 title=f"{self._model} ({self._host})",
                 data=self._entry_data(),
                 options={
@@ -635,6 +638,41 @@ class CtcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 "count": str(len(self._pages)),
                 **STATS_PLACEHOLDERS,
             },
+        )
+
+    # ------------------------------------------------------------- statistics
+
+    async def _async_ask_statistics(
+        self, *, title: str, data: dict[str, Any], options: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """Keep the entry that is ready to be made, and ask the last question.
+
+        Every way to a new entry ends here: a search, a typed address, Modbus
+        alone and a unit found by DHCP.
+        """
+        self._new_entry = (title, data, options)
+        return await self.async_step_statistics()
+
+    async def async_step_statistics(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask whether to send the anonymous daily report, with the box unticked.
+
+        The answer is written into the options either way, True or False, where
+        the first form of Configure reads and changes it.
+        """
+        assert self._new_entry is not None
+        if user_input is not None:
+            title, data, options = self._new_entry
+            options = {
+                **options,
+                CONF_SEND_STATISTICS: bool(user_input.get(CONF_SEND_STATISTICS, False)),
+            }
+            return self.async_create_entry(title=title, data=data, options=options)
+        return self.async_show_form(
+            step_id="statistics",
+            data_schema=vol.Schema({vol.Optional(CONF_SEND_STATISTICS, default=False): bool}),
+            description_placeholders=STATS_PLACEHOLDERS,
         )
 
     # -------------------------------------------------------------- discovery

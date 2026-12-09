@@ -43,6 +43,7 @@ from test_homeassistant import (  # noqa: F401  (the fixtures travel by import)
     FakeModbus,
     FakePanel,
     _advance,
+    _answer_statistics,
     _entity_id,
     _let_the_background_run,
     _needs_auto_asyncio_mode,
@@ -290,6 +291,7 @@ async def test_a_second_unit_found_at_the_moved_entrys_first_address_gets_its_ow
         assert result["type"] is FlowResultType.FORM
         assert result["step_id"] == "confirm"
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+        result = await _answer_statistics(hass, result)
         assert result["type"] is FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
     (second,) = [entry for entry in hass.config_entries.async_entries(DOMAIN) if entry is not first]
@@ -314,6 +316,7 @@ async def test_a_second_unit_typed_at_the_moved_entrys_first_address_gets_its_ow
             result["flow_id"],
             {CONF_HOST: HOST, CONF_MODBUS_PORT: 502, CONF_WEB_PORT: 80, CONF_SLAVE: 1},
         )
+        result = await _answer_statistics(hass, result)
         assert result["type"] is FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
     (second,) = [entry for entry in hass.config_entries.async_entries(DOMAIN) if entry is not first]
@@ -477,6 +480,7 @@ async def test_a_new_entry_writes_its_key_and_a_moved_address_is_already_configu
             result["flow_id"],
             {CONF_HOST: HOST, CONF_MODBUS_PORT: 502, CONF_WEB_PORT: 80, CONF_SLAVE: 1},
         )
+        result = await _answer_statistics(hass, result)
         assert result["type"] is FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
         (entry,) = hass.config_entries.async_entries(DOMAIN)

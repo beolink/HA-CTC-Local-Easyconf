@@ -135,7 +135,8 @@ def test_the_first_set_up_stamps_the_version_only_for_a_whole_menu():
     flow = (COMPONENT / "config_flow.py").read_text(encoding="utf-8")
     first = flow.split("async def async_step_slow")[1].split("async def async_step_dhcp")[0]
     assert "self._complete = reading.complete" in first
-    stamped = first.split("if self._complete:")[1].split("return self.async_create_entry")[0]
+    stamped = first.split("if self._complete:")[1]
+    stamped = stamped.split("return await self._async_ask_statistics(")[0]
     assert "CONF_MENU_VERSION" in stamped
     assert first.count("CONF_MENU_VERSION") == 1, (
         "stämpeln sätts på ett enda ställe, bakom villkoret"

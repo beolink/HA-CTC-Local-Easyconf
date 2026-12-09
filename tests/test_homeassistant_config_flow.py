@@ -36,6 +36,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from test_homeassistant import (  # noqa: F401  (the fixtures travel by import)
     DeadModbus,
     FakeModbus,
+    _answer_statistics,
     _let_the_background_run,
     _needs_auto_asyncio_mode,
     stubs_fixture,
@@ -201,6 +202,7 @@ async def test_modbus_that_does_not_answer_has_a_step_of_its_own(
 
         monkeypatch.setattr(DeadModbus, "answers", True)
         result = await hass.config_entries.flow.async_configure(result["flow_id"], ADDRESS)
+    result = await _answer_statistics(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == f"EcoZenith i255 ({FOUND.host})"
     # The family part of the settings file, kept for the report (R19).
@@ -312,7 +314,9 @@ async def test_a_typed_address_whose_web_is_silent_is_added_on_modbus_alone(hass
         ) as identity,
     ):
         result = await _type_the_address(hass, WebProbe(None, answered=False))
+        result = await _answer_statistics(hass, result)
         assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert result["options"]["send_statistics"] is False
         assert result["title"] == f"EcoZenith ({FOUND.host})"
         assert result["data"][CONF_DISPLAY] is False
         assert result["data"]["model"] == "EcoZenith"
@@ -429,6 +433,7 @@ async def test_a_taken_modbus_place_has_a_step_of_its_own(hass, stubs, sweep, di
 
         monkeypatch.setattr(DeadModbus, "answers", True)
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await _answer_statistics(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
 
@@ -563,7 +568,9 @@ async def _tick(hass, result) -> dict:
     )
 
 
-async def _the_entry_it_made(hass, result) -> MockConfigEntry:
+async def _the_entry_it_made(hass, result, send: bool | None = None) -> MockConfigEntry:
+    """The last step answered, and the entry the flow made."""
+    result = await _answer_statistics(hass, result, send)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == f"EcoZenith i255 ({FOUND.host})"
     data, options = result["data"], result["options"]
@@ -577,6 +584,8 @@ async def _the_entry_it_made(hass, result) -> MockConfigEntry:
     ]
     assert options[CONF_MENU_ROOT] == ROOT_PAGE
     assert options[CONF_SLOW_INTERVAL] == DEFAULT_SLOW_INTERVAL
+    # The answer is stored either way, unticked unless it was ticked.
+    assert options["send_statistics"] is bool(send)
     await hass.async_block_till_done()
     await _let_the_background_run(hass)
     entry = result["result"]
@@ -608,7 +617,7 @@ async def test_a_unit_found_by_dhcp_is_confirmed_ticked_and_made_an_entry(hass, 
         assert result["step_id"] == "confirm"
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
         result = await _tick(hass, result)
-    entry = await _the_entry_it_made(hass, result)
+    entry = await _the_entry_it_made(hass, result, send=True)
     assert CONF_MENU_VERSION in entry.options
 
     # The same unit turning up again is the entry it already has.

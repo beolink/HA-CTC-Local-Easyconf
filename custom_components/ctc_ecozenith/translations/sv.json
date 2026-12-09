@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Hitta värmepumpen",
-        "description": "Sök på nätverket frågar varje adress i Home Assistants egna privata nät, på port 80, om den är en CTC-display, och ändrar ingenting någonstans; ett nät med publika adresser genomsöks aldrig. Ange adress hoppar över sökningen, och är också vägen in för en display vars webbgränssnitt är avslaget.\n\nDisplayens webbgränssnitt på port 80 och Modbus TCP på port 502 saknar inloggning: den som når dem på nätet kan trycka var som helst på panelen och skriva till värmepumpen. Låt bara Home Assistant nå dem, och öppna dem aldrig mot internet: {exposure_url}\n\nFrån början är styrning av värmepumpen, besöket på Systeminformation, den anonyma statistiken och kollen efter nya versioner påslagna; alla fyra ändras under Konfigurera. Vad statistiken skickar: {privacy_url}",
+        "description": "Sök på nätverket frågar varje adress i Home Assistants egna privata nät, på port 80, om den är en CTC-display, och ändrar ingenting någonstans; ett nät med publika adresser genomsöks aldrig. Ange adress hoppar över sökningen, och är också vägen in för en display vars webbgränssnitt är avslaget.\n\nDisplayens webbgränssnitt på port 80 och Modbus TCP på port 502 saknar inloggning: den som når dem på nätet kan trycka var som helst på panelen och skriva till värmepumpen. Låt bara Home Assistant nå dem, och öppna dem aldrig mot internet: {exposure_url}\n\nFrån början är styrning av värmepumpen, besöket på Systeminformation och kollen efter nya versioner påslagna; alla tre ändras under Konfigurera. Sista steget frågar om den anonyma statistiken, med rutan tom. Vad statistiken skickar: {privacy_url}",
         "menu_options": {
           "scan": "Sök på nätverket",
           "manual": "Ange adress"
@@ -43,7 +43,7 @@
       },
       "slow": {
         "title": "Långsamma värden från displayen",
-        "description": "Modbus läses hela tiden och sköter all styrning. Displayens webbgränssnitt har dessutom värden som Modbus saknar, till exempel avgiven värme.\n\nFällan är att bara den sida panelen visar hålls färsk, så integrationen måste bläddra dit och tillbaka. Panelen rör sig då för den som står vid den. Kryssa i de sidor du vill hämta, eller hoppa över steget och kör enbart Modbus.\n\nVärmefaktorn kräver sidan med lagrad eller historisk driftinfo, där avgiven värme räknas.\n\n{count} sidor hittades i {model}; talet efter varje sida är hur många värden den har.\n\nFrån början är styrning av värmepumpen, besöket på Systeminformation, den anonyma statistiken och kollen efter nya versioner påslagna; alla fyra ändras under Konfigurera. Vad statistiken skickar: {privacy_url}",
+        "description": "Modbus läses hela tiden och sköter all styrning. Displayens webbgränssnitt har dessutom värden som Modbus saknar, till exempel avgiven värme.\n\nFällan är att bara den sida panelen visar hålls färsk, så integrationen måste bläddra dit och tillbaka. Panelen rör sig då för den som står vid den. Kryssa i de sidor du vill hämta, eller hoppa över steget och kör enbart Modbus.\n\nVärmefaktorn kräver sidan med lagrad eller historisk driftinfo, där avgiven värme räknas.\n\n{count} sidor hittades i {model}; talet efter varje sida är hur många värden den har.\n\nFrån början är styrning av värmepumpen, besöket på Systeminformation och kollen efter nya versioner påslagna; alla tre ändras under Konfigurera. Sista steget frågar om den anonyma statistiken, med rutan tom. Vad statistiken skickar: {privacy_url}",
         "data": {
           "slow_pages": "Sidor att hämta",
           "slow_interval": "Hur ofta",
@@ -56,9 +56,16 @@
           "live_interval": "Hur ofta den direktlästa sidan läses medan panelen visar den, i sekunder, från 30 till 3600. En läsning kostar displayen två små anrop och flyttar ingenting."
         }
       },
+      "statistics": {
+        "title": "Anonym statistik",
+        "description": "Hjälp oss att utveckla integrationen och åtgärda fel snabbare: skicka en anonym rapport en gång per dygn till {endpoint}. Den visar vilka versioner, modeller och uppsättningar som används och hur många varningar och fel integrationen loggat, aldrig vad de sa. Den innehåller versionerna av integrationen, Home Assistant och Python, installationstypen, språket och landet som är inställda i Home Assistant, en plats avrundad till cirka 11 km, innedelens och utedelens modell och programversioner, produkt samt tillverkningsår och tillverkningsvecka ur serienumret, vilka transporter som används, om styrning är påslagen, hur läsningarna av displayen och Modbus gick, och värmefaktorn (COP) för senaste dygnet, rullande år, första året och hela livslängden, eller varför den saknas; de två livstidsräknarna i kilowattimmar följer med bara där de står still eller ger en omöjlig kvot. Rutan är tom: ingenting skickas om du inte kryssar i den, och du kan ändra det senare under Konfigurera.\n\nAldrig namn, adress, exakt position, fullständigt serienummer, entitetsnamn eller sidnamn, och din IP-adress sparas inte. Kryssar du ur den senare slutar rapporterna; det som redan skickats står kvar, anonymt och per dygn, och raderas på begäran. Hela listan: {privacy_url}",
+        "data": {
+          "send_statistics": "Skicka anonym användningsstatistik"
+        }
+      },
       "confirm": {
         "title": "Lägg till {model}?",
-        "description": "En CTC-display hittades på {host}. Uppsättningen bläddrar i pumpens meny för att se vilka värden den kan lämna, så panelen rör sig en stund.\n\nDisplayens webbgränssnitt på port 80 och Modbus TCP på port 502 saknar inloggning: den som når dem på nätet kan trycka var som helst på panelen och skriva till värmepumpen. Låt bara Home Assistant nå dem, och öppna dem aldrig mot internet: {exposure_url}\n\nFrån början är styrning av värmepumpen, besöket på Systeminformation, den anonyma statistiken och kollen efter nya versioner påslagna; alla fyra ändras under Konfigurera. Vad statistiken skickar: {privacy_url}"
+        "description": "En CTC-display hittades på {host}. Uppsättningen bläddrar i pumpens meny för att se vilka värden den kan lämna, så panelen rör sig en stund.\n\nDisplayens webbgränssnitt på port 80 och Modbus TCP på port 502 saknar inloggning: den som når dem på nätet kan trycka var som helst på panelen och skriva till värmepumpen. Låt bara Home Assistant nå dem, och öppna dem aldrig mot internet: {exposure_url}\n\nFrån början är styrning av värmepumpen, besöket på Systeminformation och kollen efter nya versioner påslagna; alla tre ändras under Konfigurera. Sista steget frågar om den anonyma statistiken, med rutan tom. Vad statistiken skickar: {privacy_url}"
       }
     },
     "error": {

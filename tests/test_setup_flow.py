@@ -3,9 +3,10 @@
 config_flow.py imports Home Assistant and voluptuous at the top, so the
 ordinary suite reads it as source; test_homeassistant_config_flow.py drives the
 same flow under a real core. What is pinned here holds in CI as well: the
-first screen sweeps nothing (R70), and the texts that say what is switched on
+first screen sweeps nothing (R70), the texts that say what is switched on
 from the start are there, in all three files, wherever a new installation
-passes.
+passes, and every new entry is made by the last step, which asks about the
+anonymous statistics with the box unticked.
 """
 
 from __future__ import annotations
@@ -52,7 +53,8 @@ def test_the_menu_offers_search_and_address(name):
 
 
 #: What is on from the start, in each language: control, the walk to System
-#: information, the statistics and the release check, and where it is changed.
+#: information and the release check, and where it is changed; and that the
+#: last step asks about the statistics.
 DEFAULTS = {
     "en": ("control", "System information", "statistics", "releases", "Configure", "{privacy_url}"),
     "sv": ("styrning", "Systeminformation", "statistiken", "versioner", "Konfigurera",
@@ -74,6 +76,76 @@ def test_every_way_in_says_what_is_on_from_the_start(name):
             assert word in last, f"{word!r} saknas i {step} i {name}"
         sentences.add(last)
     assert len(sentences) == 1, f"meningen ska vara densamma i alla tre stegen i {name}"
+
+
+@pytest.mark.parametrize(
+    ("name", "words"),
+    [
+        ("strings.json", ("all three", "The last step asks about the anonymous statistics",
+                          "unticked")),
+        ("translations/en.json", ("all three", "The last step asks about the anonymous statistics",
+                                  "unticked")),
+        ("translations/sv.json", ("alla tre", "Sista steget frågar om den anonyma statistiken",
+                                  "rutan tom")),
+    ],
+)
+def test_no_way_in_says_the_statistics_are_on_from_the_start(name, words):
+    steps = _texts(name)["config"]["step"]
+    for step in ("user", "slow", "confirm"):
+        last = steps[step]["description"].split("\n\n")[-1]
+        for word in words:
+            assert word in last, f"{word!r} saknas i {step} i {name}"
+        assert "all four" not in last and "alla fyra" not in last
+
+
+# ------------------------------------------------- the last step: statistics
+
+
+def _config_flow_class() -> str:
+    return FLOW.split("class CtcConfigFlow(")[1].split("\nclass ")[0]
+
+
+def test_every_new_entry_is_made_by_the_statistics_step():
+    """Search, typed address, Modbus alone and DHCP all end in the same question."""
+    flow = _config_flow_class()
+    assert flow.count("self.async_create_entry(") == 1
+    assert "self.async_create_entry(" in _method("async_step_statistics")
+    # Each place that used to make the entry hands it to the step instead.
+    assert "return await self._async_ask_statistics(" in _method("_async_create_without_display")
+    slow = flow.split("async def async_step_slow(")[1].split("async def async_step_dhcp(")[0]
+    assert slow.count("return await self._async_ask_statistics(") == 2
+    assert "return await self.async_step_statistics()" in _method("_async_ask_statistics")
+
+
+def test_the_statistics_box_is_unticked_and_the_answer_is_stored_either_way():
+    step = _method("async_step_statistics")
+    assert "vol.Optional(CONF_SEND_STATISTICS, default=False): bool" in step
+    assert "CONF_SEND_STATISTICS: bool(user_input.get(CONF_SEND_STATISTICS, False))" in step
+    assert "description_placeholders=STATS_PLACEHOLDERS" in step
+    assert 'step_id="statistics"' in step
+
+
+@pytest.mark.parametrize(
+    ("name", "title", "words"),
+    [
+        ("strings.json", "Anonymous statistics",
+         ("{endpoint}", "{privacy_url}", "The box is unticked", "under Configure",
+          "what was already sent stays", "erased on request")),
+        ("translations/en.json", "Anonymous statistics",
+         ("{endpoint}", "{privacy_url}", "The box is unticked", "under Configure",
+          "what was already sent stays", "erased on request")),
+        ("translations/sv.json", "Anonym statistik",
+         ("{endpoint}", "{privacy_url}", "Rutan är tom", "under Konfigurera",
+          "det som redan skickats står kvar", "raderas på begäran")),
+    ],
+)
+def test_the_statistics_step_says_what_is_sent_and_that_the_box_is_unticked(name, title, words):
+    step = _texts(name)["config"]["step"]["statistics"]
+    assert step["title"] == title
+    assert set(step["data"]) == {"send_statistics"}
+    for word in words:
+        assert word in step["description"], f"{word!r} saknas i {name}"
+    assert "http" not in step["description"], "hassfest vill inte ha adresser i texterna"
 
 
 def test_the_privacy_page_travels_as_a_placeholder_to_every_step_that_names_it():

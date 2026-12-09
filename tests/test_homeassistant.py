@@ -300,6 +300,26 @@ async def _let_the_background_run(hass) -> None:
         await asyncio.sleep(0)
 
 
+async def _answer_statistics(hass, result, send: bool | None = None):
+    """The last step of a new entry, the question about the anonymous statistics.
+
+    The box is unticked when the step is shown; ``send`` None leaves it as it
+    is, True ticks it.
+    """
+    assert result["type"] == "form", result
+    assert result["step_id"] == "statistics"
+    (key,) = result["data_schema"].schema
+    assert str(key) == "send_statistics"
+    assert key.default() is False, "rutan är tom från början"
+    assert {"endpoint", "privacy_url"} <= set(result["description_placeholders"])
+    entries = len(hass.config_entries.async_entries(DOMAIN))
+    answer = {} if send is None else {"send_statistics": send}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], answer)
+    # The answer makes the entry, and nothing made it before.
+    assert len(hass.config_entries.async_entries(DOMAIN)) == entries + 1
+    return result
+
+
 async def _advance(hass, seconds: float) -> None:
     """Fire every timer due within ``seconds``, the catch-up task's sleep included."""
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))

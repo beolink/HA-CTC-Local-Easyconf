@@ -399,10 +399,12 @@ does not know yet gives *EcoZenith* followed by the family part of its name,
 EcoZenith (ezi4xx) for instance, so the device is called CTC EcoZenith
 (ezi4xx).
 
-Four things are switched on from the start, and the set-up says so on its way:
+Three things are switched on from the start, and the set-up says so on its way:
 control of the heat pump, the walk to the System information page described
-below, the anonymous statistics and the daily check for a new release. All four
-are changed under Configure.
+below and the daily check for a new release. All three are changed under
+Configure. The last step of the set-up asks whether to send the
+[anonymous statistics](https://github.com/beolink/HA-CTC-Local-Easyconf#anonymous-statistics),
+with the box unticked.
 
 Give the display a fixed address, a DHCP reservation in your router, so that
 it keeps the address the integration was set up with. Should it get another
@@ -486,7 +488,7 @@ that changed: that one is applied without a reload.
 | Allow controlling the heat pump | on | Creates the controls, which write only to the volatile 1000 block; see [Control](https://github.com/beolink/HA-CTC-Local-Easyconf#control). |
 | Let the integration open System information on the panel | on | The one walk to the page with the serial number and the display's software version; see [Setup](https://github.com/beolink/HA-CTC-Local-Easyconf#setup). |
 | Tell me when a new version is released | on | Asks GitHub once a day and says so in the repairs view. |
-| Send anonymous usage statistics | on | One report a day; see [Anonymous statistics](https://github.com/beolink/HA-CTC-Local-Easyconf#anonymous-statistics). Switching it off stops the reporting; what was sent stays. |
+| Send anonymous usage statistics | asked in the last step of the set-up, unticked | One report a day; see [Anonymous statistics](https://github.com/beolink/HA-CTC-Local-Easyconf#anonymous-statistics). Switching it off stops the reporting; what was sent stays. |
 | Report all values to the developer | off | Sends what *Download diagnostics* holds, and the integration's own warnings and errors, every 30 minutes until it is switched off; see [Debug report](https://github.com/beolink/HA-CTC-Local-Easyconf#debug-report). The same setting as the switch on the CTC page, and switching it reloads nothing. |
 | Read the display's menu again | off | Walks the menu now and offers the pages again on the next form; see [The catch with the display](https://github.com/beolink/HA-CTC-Local-Easyconf#the-catch-with-the-display-and-what-the-integration-does-about-it). |
 | Search for the way to a page | off | For a page the reading of the menu does not reach: asks for its number on the next form and searches for the way there once, with somebody at the panel. Offered where the entry has a display; see [The catch with the display](https://github.com/beolink/HA-CTC-Local-Easyconf#the-catch-with-the-display-and-what-the-integration-does-about-it). |
@@ -1038,6 +1040,14 @@ names for now.
 
 ## Anonymous statistics
 
+We would be glad if you tick the box. The daily report is how we see which
+versions, models and set-ups are actually in use and where the integration logs
+warnings and errors, so we can develop it further and find and fix faults
+faster, also the ones nobody has reported. The last step of setting up the
+integration asks, with the box unticked; change it any time under *Settings,
+Devices and services, CTC Local Easyconf, Configure, Send anonymous usage
+statistics*.
+
 The integration sends one report per day to <https://stats.rnet.se>. The
 client shared by the beolink integrations, `stats.py`, puts in it: a random id
 created when the integration was installed, so that the daily reports can be
@@ -1147,8 +1157,7 @@ The first report after each start of the integration is also written out in
 full to Home Assistant's log at info level, so you can read exactly what left
 your installation before deciding whether to keep it on.
 
-To opt out: *Settings, Devices and services, CTC Local Easyconf, Configure, Send
-anonymous usage statistics.* Switching it off stops the reporting and marks the
+Unticking it under Configure stops the reporting and marks the
 installation as having stopped, and no further report is taken until it is
 switched back on. What has already been sent stays, and that is a deliberate
 choice: the reports are anonymous, carry no free text and are stored per day, and

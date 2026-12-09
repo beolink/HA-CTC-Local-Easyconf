@@ -10,6 +10,11 @@ Releases. This file collects what is on its way into the next release.
   the year, the month and a running number that starts at 0 every month
   (see Versions in the README). HACS and Home Assistant rank it above 0.33.1,
   the last version numbered the old way.
+- **Setup asks about the anonymous statistics.** The last step of setting up
+  the integration asks whether to send the anonymous daily report, with the
+  box unticked. The report helps us develop the integration and find and fix
+  faults faster, so we would be glad if you tick it; it can be changed any
+  time under Configure.
 
 ## 0.33.1 (2026-12-03)
 

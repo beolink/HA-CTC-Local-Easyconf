@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Find the heat pump",
-        "description": "Search the network asks every address on Home Assistant's own private networks, on port 80, whether it is a CTC display, and changes nothing anywhere; a network of public addresses is never searched. Enter an address skips the search, and is also the way in for a display whose web interface is switched off.\n\nThe display's web interface on port 80 and Modbus TCP on port 502 have no login: anyone on the network who reaches them can press anywhere on the panel and write to the heat pump. Let only Home Assistant reach them, and never open them to the internet: {exposure_url}\n\nFrom the start, control of the heat pump, the walk to System information, the anonymous statistics and the check for new releases are switched on; all four are changed under Configure. What the statistics send: {privacy_url}",
+        "description": "Search the network asks every address on Home Assistant's own private networks, on port 80, whether it is a CTC display, and changes nothing anywhere; a network of public addresses is never searched. Enter an address skips the search, and is also the way in for a display whose web interface is switched off.\n\nThe display's web interface on port 80 and Modbus TCP on port 502 have no login: anyone on the network who reaches them can press anywhere on the panel and write to the heat pump. Let only Home Assistant reach them, and never open them to the internet: {exposure_url}\n\nFrom the start, control of the heat pump, the walk to System information and the check for new releases are switched on; all three are changed under Configure. The last step asks about the anonymous statistics, with the box unticked. What the statistics send: {privacy_url}",
         "menu_options": {
           "scan": "Search the network",
           "manual": "Enter an address"
@@ -43,7 +43,7 @@
       },
       "slow": {
         "title": "Slow values from the display",
-        "description": "Modbus is read continuously and handles all control. The display's web interface additionally carries values Modbus does not have, such as delivered heat.\n\nThe catch is that only the page the panel is showing stays fresh, so the integration has to walk there and back. The panel moves while it does. Tick the pages you want, or skip this step and run on Modbus alone.\n\nThe coefficient of performance needs the page with the stored or historical operation data, where delivered heat is counted.\n\n{count} pages were found on the {model}; the figure after each is how many values it holds.\n\nFrom the start, control of the heat pump, the walk to System information, the anonymous statistics and the check for new releases are switched on; all four are changed under Configure. What the statistics send: {privacy_url}",
+        "description": "Modbus is read continuously and handles all control. The display's web interface additionally carries values Modbus does not have, such as delivered heat.\n\nThe catch is that only the page the panel is showing stays fresh, so the integration has to walk there and back. The panel moves while it does. Tick the pages you want, or skip this step and run on Modbus alone.\n\nThe coefficient of performance needs the page with the stored or historical operation data, where delivered heat is counted.\n\n{count} pages were found on the {model}; the figure after each is how many values it holds.\n\nFrom the start, control of the heat pump, the walk to System information and the check for new releases are switched on; all three are changed under Configure. The last step asks about the anonymous statistics, with the box unticked. What the statistics send: {privacy_url}",
         "data": {
           "slow_pages": "Pages to read",
           "slow_interval": "How often",
@@ -56,9 +56,16 @@
           "live_interval": "How often the live page is read while the panel shows it, in seconds, from 30 to 3600. A read costs the display two small requests and moves nothing."
         }
       },
+      "statistics": {
+        "title": "Anonymous statistics",
+        "description": "Help us develop the integration and fix faults faster: send an anonymous report once a day to {endpoint}. It tells us which versions, models and set-ups are in use and how many warnings and errors the integration logged, never what they said. It holds the versions of the integration, Home Assistant and Python, the installation type, the language and country set in Home Assistant, a position rounded to about 11 km, the indoor and outdoor unit's model and firmware, the product and the year and week of manufacture from the serial number, which transports are in use, whether control is on, how the readings of the display and Modbus went, and the coefficient of performance (COP) over the last day, a rolling year, the first year and the lifetime, or why there is none; the two lifetime counters in kilowatt hours go along only where they stand still or give an impossible quotient. The box is unticked: nothing is sent unless you tick it, and you can change it later under Configure.\n\nNever a name, an address, an exact position, a full serial number, an entity name or a page name, and your IP address is not stored. Unticking it later stops the reports; what was already sent stays, anonymous and per day, and is erased on request. The full list: {privacy_url}",
+        "data": {
+          "send_statistics": "Send anonymous usage statistics"
+        }
+      },
       "confirm": {
         "title": "Add {model}?",
-        "description": "A CTC display was found at {host}. Setting it up walks the unit's menu to see what it can report, so the panel will move for a moment.\n\nThe display's web interface on port 80 and Modbus TCP on port 502 have no login: anyone on the network who reaches them can press anywhere on the panel and write to the heat pump. Let only Home Assistant reach them, and never open them to the internet: {exposure_url}\n\nFrom the start, control of the heat pump, the walk to System information, the anonymous statistics and the check for new releases are switched on; all four are changed under Configure. What the statistics send: {privacy_url}"
+        "description": "A CTC display was found at {host}. Setting it up walks the unit's menu to see what it can report, so the panel will move for a moment.\n\nThe display's web interface on port 80 and Modbus TCP on port 502 have no login: anyone on the network who reaches them can press anywhere on the panel and write to the heat pump. Let only Home Assistant reach them, and never open them to the internet: {exposure_url}\n\nFrom the start, control of the heat pump, the walk to System information and the check for new releases are switched on; all three are changed under Configure. The last step asks about the anonymous statistics, with the box unticked. What the statistics send: {privacy_url}"
       }
     },
     "error": {

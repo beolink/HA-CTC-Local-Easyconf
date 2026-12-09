@@ -148,7 +148,7 @@ def test_only_a_typed_address_can_make_an_entry_without_a_display():
 
 
 def test_an_entry_on_modbus_alone_has_no_pages_and_no_menu():
-    create = _function(FLOW, "_create_without_display")
+    create = _function(FLOW, "_async_create_without_display")
     assert "CONF_SLOW_PAGES: []" in create
     assert "CONF_MENU" not in create
     data = _function(FLOW, "_entry_data")
