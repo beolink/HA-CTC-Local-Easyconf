@@ -1282,6 +1282,14 @@ off again at the panel; neither has a login (see
 
 ## Releases
 
+Releases are numbered by the calendar as `YY.M.N`: the year's last two
+digits, the month without a leading zero, and a running number that starts
+at 0 every month. `26.12.0` is the first release of December 2026, `26.12.1`
+the next one, and `27.1.0` the first of January 2027. The number tells when
+a release came out, not how large the change is: the changelog says what
+changed. The last version numbered the old way was 0.33.1, and HACS and Home
+Assistant rank every calendar version above it.
+
 Every release is made from a tag that names the version in `manifest.json`,
 on a commit that is on `main`. The release workflow checks both, and it waits
 for the whole validation on that commit, not only for the tests: hassfest,
@@ -1291,7 +1299,7 @@ release HACS installs from. `main` and the tag go up in one push, both or
 neither:
 
 ```sh
-git tag -a --cleanup=whitespace v0.21.0 -F notes.md && git push --atomic origin main v0.21.0
+git tag -a --cleanup=whitespace v26.12.0 -F notes.md && git push --atomic origin main v26.12.0
 ```
 
 Headings with `#` in `notes.md` need `--cleanup=whitespace`: without it,

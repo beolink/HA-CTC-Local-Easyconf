@@ -3,6 +3,14 @@
 The notes of a release are its tag's message, as the README says under
 Releases. This file collects what is on its way into the next release.
 
+## 26.12.0
+
+### Changed
+- **Calendar versions.** Releases are numbered `YY.M.N` from this one on:
+  the year, the month and a running number that starts at 0 every month
+  (see Versions in the README). HACS and Home Assistant rank it above 0.33.1,
+  the last version numbered the old way.
+
 ## 0.33.1 (2026-12-03)
 
 ### Fixed
