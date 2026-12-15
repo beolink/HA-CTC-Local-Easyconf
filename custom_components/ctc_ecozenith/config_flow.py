@@ -140,7 +140,7 @@ FIRST_FORM_DEFAULTS: dict[str, Any] = {
     CONF_ENABLE_CONTROL: True,
     CONF_VISIT_SYSTEM_INFO: True,
     CONF_CHECK_UPDATES: True,
-    CONF_SEND_STATISTICS: True,
+    CONF_SEND_STATISTICS: False,
     CONF_DEBUG_REPORT: False,
     CONF_LIVE_PAGE: None,
     CONF_LIVE_INTERVAL: DEFAULT_LIVE_INTERVAL,
@@ -184,6 +184,8 @@ class CtcConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Guide the user from an empty form to a working entry."""
 
     VERSION = 1
+    #: 2: the statistics choice is stored in the options (async_migrate_entry).
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -1010,7 +1012,9 @@ class CtcOptionsFlow(config_entries.OptionsFlow):
                 CONF_ENABLE_CONTROL: bool(
                     user_input.get(CONF_ENABLE_CONTROL, options.get(CONF_ENABLE_CONTROL, True))
                 ),
-                CONF_SEND_STATISTICS: bool(user_input.get(CONF_SEND_STATISTICS, True)),
+                CONF_SEND_STATISTICS: bool(
+                    user_input.get(CONF_SEND_STATISTICS, options.get(CONF_SEND_STATISTICS, False))
+                ),
                 CONF_DEBUG_REPORT: bool(
                     user_input.get(CONF_DEBUG_REPORT, debug_report_on(options))
                 ),
@@ -1106,7 +1110,7 @@ class CtcOptionsFlow(config_entries.OptionsFlow):
                 ): bool,
                 vol.Optional(
                     CONF_SEND_STATISTICS,
-                    default=options.get(CONF_SEND_STATISTICS, True),
+                    default=options.get(CONF_SEND_STATISTICS, False),
                 ): bool,
                 # The switch on the CTC page is the same setting (switch.py).
                 vol.Optional(CONF_DEBUG_REPORT, default=debug_report_on(options)): bool,
@@ -1148,7 +1152,7 @@ class CtcOptionsFlow(config_entries.OptionsFlow):
         options, so the entry reloads once: the options the flow then hands
         Home Assistant are the ones already written, and change nothing.
         """
-        was_on = self._entry.options.get(CONF_SEND_STATISTICS, True)
+        was_on = self._entry.options.get(CONF_SEND_STATISTICS, False)
         if was_on and not changes.get(CONF_SEND_STATISTICS, True):
             from .stats import async_forget_install
 

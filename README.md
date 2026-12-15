@@ -1135,10 +1135,12 @@ names for now.
 
 ## Anonymous statistics
 
-We would be glad if you tick the box. The daily report is how we see which
-versions, models and set-ups are actually in use and where the integration logs
-warnings and errors, so we can develop it further and find and fix faults
-faster, also the ones nobody has reported. The last step of setting up the
+**We ask you to tick the box, and it is much appreciated.** The anonymous
+daily report is the quickest way for us to rule out as many sources of faults
+as possible and to tune the integration's calculations, such as the
+coefficient of performance, on real heat pumps. It shows which versions,
+models and set-ups are actually in use and where the integration logs warnings
+and errors, also the ones nobody has reported. The last step of setting up the
 integration asks, with the box unticked; change it any time under *Settings,
 Devices and services, CTC Local Easyconf, Configure, Send anonymous usage
 statistics*.

@@ -62,6 +62,7 @@ from .const import (
     CONF_POWER_SOURCE,
     CONF_RATED_POWER,
     CONF_RESTORE_PAGE,
+    CONF_SEND_STATISTICS,
     CONF_SLAVE,
     CONF_SLOW_INTERVAL,
     CONF_SLOW_PAGES,
@@ -1106,7 +1107,7 @@ async def _async_arm_statistics(hass: HomeAssistant, entry: CtcConfigEntry) -> N
     set-up attempt and retries for as long as the controller stays away, so a
     reporter armed at the end of a successful set-up goes quiet exactly then.
     Stopped only from async_unload_entry, which a failed attempt never
-    reaches. On unless the user switches it off in the options.
+    reaches. On only where the options say so.
     """
     try:
         integration = await async_get_integration(hass, DOMAIN)
@@ -1322,6 +1323,25 @@ class CtcRuntime:
 
 
 type CtcConfigEntry = ConfigEntry[CtcRuntime]
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Bring an entry up to the config flow's version.
+
+    Minor version 2 stores the statistics choice in the options. An entry of
+    minor version 1 was made before set-up asked, stored no choice and
+    reported; the choice it ran with is written down, so it goes on as it
+    was. Entries made since are created at minor version 2 with the answer
+    to the set-up's unticked box, and are never touched here.
+    """
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        options = dict(entry.options)
+        if CONF_SEND_STATISTICS not in options and CONF_SEND_STATISTICS not in entry.data:
+            options[CONF_SEND_STATISTICS] = True
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CtcConfigEntry) -> bool:

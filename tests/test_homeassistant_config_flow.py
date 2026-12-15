@@ -317,6 +317,7 @@ async def test_a_typed_address_whose_web_is_silent_is_added_on_modbus_alone(hass
         result = await _answer_statistics(hass, result)
         assert result["type"] is FlowResultType.CREATE_ENTRY
         assert result["options"]["send_statistics"] is False
+        assert result["result"].minor_version == 2, "a new entry is never migrated"
         assert result["title"] == f"EcoZenith ({FOUND.host})"
         assert result["data"][CONF_DISPLAY] is False
         assert result["data"]["model"] == "EcoZenith"

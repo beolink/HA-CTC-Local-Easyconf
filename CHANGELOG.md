@@ -3,6 +3,19 @@
 The notes of a release are its tag's message, as the README says under
 Releases. This file collects what is on its way into the next release.
 
+## 26.12.3 (2026-12-15)
+
+### Changed
+
+- **The anonymous statistics say first why we ask for them.** The last step
+  of the setup, Configure and the README open with it: the daily report is
+  the quickest way to rule out as many sources of faults as possible and to
+  tune the integration's calculations, such as the coefficient of
+  performance, on real heat pumps. The box stays unticked, and nothing is
+  sent unless it is ticked.
+- **Configure offers the statistics box unticked** wherever no choice is
+  stored.
+
 ## 26.12.2 (2026-12-15)
 
 ### Added
