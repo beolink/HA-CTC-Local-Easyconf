@@ -3,7 +3,7 @@
 The notes of a release are its tag's message, as the README says under
 Releases. This file collects what is on its way into the next release.
 
-## Unreleased
+## 26.12.2 (2026-12-15)
 
 ### Added
 
