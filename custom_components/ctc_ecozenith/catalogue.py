@@ -22,6 +22,8 @@ from .const import (
     LIVE_PAGE_NONE,
     MIN_LIVE_INTERVAL,
     PERIOD_MARKERS,
+    POWER_MARKER,
+    POWER_MARKER_KW,
     ROW_TOLERANCE,
     SENTINELS,
     SlowPage,
@@ -227,6 +229,37 @@ def numeric_value(value: SlowValue, raw: list[Any]) -> float | None:
     if item is None or is_power_marker(item, value.unit, value.scale):
         return None
     return round(item * value.scale, 3)
+
+
+def reads_power_marker(value: SlowValue, raw: list[Any]) -> bool:
+    """Whether a power row reads CTC's marker for no value, 65 535 W, this time.
+
+    Told apart from a row that merely gave no number, because of what each
+    leaves behind: a row that is silent for a harvest keeps its last value
+    until it has gone stale, which is right for a value that was one. The
+    marker says there is none, and the value it would leave standing is, on
+    an installation from before the marker was known, the marker itself.
+    """
+    if len(value.var_indices) != 1:
+        return False
+    index = value.var_indices[0]
+    return index < len(raw) and is_power_marker(raw[index], value.unit, value.scale)
+
+
+def marked_powers(pages: Iterable[Any], data: Mapping[str, Any]) -> list[str]:
+    """The keys of the power rows whose kept value is the marker, 65.5 kW.
+
+    What a harvest from before 26.12.1 left in the store on a heat pump that
+    reads the marker: the rows come back with a restart and are dropped
+    there, rather than shown, and summed, until the next harvest.
+    """
+    return [
+        value.key
+        for page in pages
+        for value in page.values
+        if data.get(value.key) == POWER_MARKER_KW
+        and is_power_marker(POWER_MARKER, value.unit, value.scale)
+    ]
 
 
 def _is_caption(widget: Widget) -> bool:

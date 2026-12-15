@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from conftest import load
+from conftest import COMPONENT, load
 
 STOCKHOLM = ZoneInfo("Europe/Stockholm")
 
@@ -363,8 +363,6 @@ def test_the_refrigerant_is_kept_with_the_sums_and_an_old_store_has_none(integra
 
 def test_set_up_reads_keeps_and_saves_as_the_module_says():
     """The wiring, which only a real core runs: held here to what it rests on."""
-    from conftest import COMPONENT
-
     source = (COMPONENT / "__init__.py").read_text(encoding="utf-8")
     block = source.split("runtime.refrigerant_pairs = find_refrigerant_pairs(pages)")[1]
     block = block.split("runtime.starts_per_day")[0]
@@ -400,6 +398,31 @@ def test_nor_on_the_display(catalogue, const):
     assert catalogue.numeric_value(row("kW"), [21]) == 2.1
     assert catalogue.numeric_value(row("°C"), [655]) == 65.5
     assert catalogue.numeric_value(row("kW", scale=1.0), [655]) == 655.0
+
+
+def test_a_row_that_reads_the_marker_leaves_nothing_standing(catalogue, const):
+    """Told from a row that is merely silent, which keeps its last value until it is stale."""
+    def row(key, unit="kW", scale=0.1, indices=(0,)):
+        return const.SlowValue(key=key, label="Tillförd effekt", page=42, screen=138,
+                               fmt="%.1f", var_indices=list(indices), unit=unit, scale=scale)
+
+    assert catalogue.reads_power_marker(row("in"), [655]) is True
+    assert catalogue.reads_power_marker(row("in"), [21]) is False
+    assert catalogue.reads_power_marker(row("in"), []) is False
+    assert catalogue.reads_power_marker(row("in"), [9999]) is False
+    assert catalogue.reads_power_marker(row("t", unit="°C"), [655]) is False
+    # What a store from before the marker was known comes back with.
+    page = const.SlowPage(page=42, title="Kompressor VP1", screens=[138])
+    page.values = [row("in"), row("out"), row("t", unit="°C")]
+    kept = {"in": 65.5, "out": 0.0, "t": 65.5}
+    assert catalogue.marked_powers([page], kept) == ["in"]
+    source = (COMPONENT / "coordinator.py").read_text(encoding="utf-8")
+    assert source.count("elif reads_power_marker(value, raw):") == 2
+    assert "for key in marked_powers(pages, self.data):" in source
+    # And the sums take a pair of one harvest only, never a fresh heat
+    # beside a supplied power left from an earlier one.
+    setup = (COMPONENT / "__init__.py").read_text(encoding="utf-8")
+    assert "web.last_read(power_in_key) != web.last_read(power_out_key)" in setup
 
 
 def test_sums_that_end_in_the_marker_start_again(integrate):

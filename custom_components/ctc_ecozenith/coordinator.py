@@ -22,7 +22,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .alarms import AlarmWatch
-from .catalogue import numeric_value
+from .catalogue import marked_powers, numeric_value, reads_power_marker
 from .const import (
     CONTROL_EXPIRY_SECONDS,
     CONTROL_KEEPALIVE_SECONDS,
@@ -319,6 +319,11 @@ class CtcWebCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.data = dict(stored.values)
             self.read_at = dict(stored.read_at)
             self.last_harvest = stored.harvested_at
+            # A power kept as 65.5 kW is CTC's marker for no value, taken at
+            # its word by a version from before it was known.
+            for key in marked_powers(pages, self.data):
+                self.data.pop(key, None)
+                self.read_at.pop(key, None)
         now = utcnow()
         wait = first_harvest_delay(stored, interval, now)
         self.update_interval = timedelta(seconds=wait)
@@ -597,10 +602,15 @@ class CtcWebCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return False
         read_at = utcnow()
         for value in page.values:
-            number = numeric_value(value, values_by_screen.get(value.screen, []))
+            raw = values_by_screen.get(value.screen, [])
+            number = numeric_value(value, raw)
             if number is not None:
                 data[value.key] = number
                 self.read_at[value.key] = read_at
+            elif reads_power_marker(value, raw):
+                # No value, said outright: nothing is kept standing for it.
+                data.pop(value.key, None)
+                self.read_at.pop(value.key, None)
         # The alarm the page prints, off the same values: no extra request.
         await self.alarms.async_note(self.client, page, values_by_screen, read_at)
         return True
@@ -682,10 +692,15 @@ class CtcWebCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         read_at = utcnow()
         data = dict(self.data or {})
         for value in page.values:
-            number = numeric_value(value, values_by_screen.get(value.screen, []))
+            raw = values_by_screen.get(value.screen, [])
+            number = numeric_value(value, raw)
             if number is not None:
                 data[value.key] = number
                 self.read_at[value.key] = read_at
+            elif reads_power_marker(value, raw):
+                # No value, said outright: nothing is kept standing for it.
+                data.pop(value.key, None)
+                self.read_at.pop(value.key, None)
         # The alarm the page prints, off the same values and with no extra
         # request; one page between two walks is never the round that closes
         # an episode.

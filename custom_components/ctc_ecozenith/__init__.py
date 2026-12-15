@@ -1509,6 +1509,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: CtcConfigEntry) -> bool:
 
             def _integrate() -> None:
                 data = web.data or {}
+                # The two rows of one harvest or not at all: a row that gave
+                # no value this time is no pair with one that did.
+                if web.last_read(power_in_key) != web.last_read(power_out_key):
+                    return
                 if integrator.note(
                     web.last_read(power_out_key),
                     data.get(power_out_key),

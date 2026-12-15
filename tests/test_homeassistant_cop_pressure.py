@@ -21,7 +21,7 @@ installed:
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -31,6 +31,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from test_homeassistant import (  # noqa: F401  (the fixtures travel by import)
@@ -42,7 +43,7 @@ from test_homeassistant import (  # noqa: F401  (the fixtures travel by import)
     _needs_auto_asyncio_mode,
     stubs_fixture,
 )
-from test_homeassistant_harvest import INTERVAL, LivePanel, _fire
+from test_homeassistant_harvest import INTERVAL, LivePanel, _fire, _prefill
 
 import custom_components.ctc_ecozenith as integration
 from custom_components.ctc_ecozenith.catalogue import pages_to_storage
@@ -114,20 +115,26 @@ class PumpPanel(LivePanel):
         return await super().async_vars(screen)
 
 
+#: Noon where the tests' Home Assistant keeps its days, Pacific time: twenty
+#: minutes of polls must not cross a midnight, or the day's sums begin again.
+NOON = datetime(2026, 12, 15, 20, 0, tzinfo=dt_util.UTC)
+
+
 @pytest.fixture(autouse=True)
-def pump_panel(stubs, monkeypatch):
+def pump_panel(stubs, monkeypatch, freezer):
     LivePanel.instances.clear()
     PANEL["vars"] = list(AT_WORK)
+    freezer.move_to(NOON)
     monkeypatch.setattr(integration, "CtcWebClient", PumpPanel)
     for register, raw in RUNNING.items():
         monkeypatch.setitem(READINGS, register, raw)
     yield
 
 
-async def _set_up(hass) -> MockConfigEntry:
+async def _entry(hass) -> MockConfigEntry:
     stored = pages_to_storage(PAGES)
     version = str((await async_get_integration(hass, DOMAIN)).version)
-    entry = MockConfigEntry(
+    return MockConfigEntry(
         domain=DOMAIN,
         unique_id=f"{DOMAIN}_{HOST}",
         title=f"{MODEL} ({HOST})",
@@ -140,10 +147,18 @@ async def _set_up(hass) -> MockConfigEntry:
             CONF_SLOW_PAGES: stored, CONF_SLOW_INTERVAL: INTERVAL,
         },
     )
+
+
+async def _start(hass, entry: MockConfigEntry) -> None:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
+
+
+async def _set_up(hass) -> MockConfigEntry:
+    entry = await _entry(hass)
+    await _start(hass, entry)
     return entry
 
 
@@ -208,6 +223,28 @@ async def test_the_marker_is_no_power_and_nothing_is_summed_of_it(
     assert runtime.integrator.totals == (None, None)
     # Modbus 62331 holds the same marker, and its sensor has nothing to show.
     assert "hp1_power" not in runtime.modbus.data
+
+
+async def test_a_marker_kept_from_before_is_dropped_when_the_store_comes_back(
+    hass, hass_storage, stubs, freezer
+):
+    """PT at the upgrade: the display store holds 65.5 kW, and the sums 950 kWh of it."""
+    entry = await _entry(hass)
+    read = dt_util.utcnow().replace(microsecond=0) - timedelta(minutes=10)
+    _prefill(hass_storage, entry, read, {"p42_avgiven_varme": 0.0, "p42_tillford_effekt": 65.5})
+    hass_storage[f"{DOMAIN}_{entry.entry_id}_integrated"] = {
+        "version": 1, "minor_version": 1, "key": f"{DOMAIN}_{entry.entry_id}_integrated",
+        "data": {"out": 0.0, "in": 983.1, "hours": 15.0, "last": [read.isoformat(), 0.0, 65.5]},
+    }
+    await _start(hass, entry)
+    runtime = entry.runtime_data
+    assert runtime.web.data.get("p42_avgiven_varme") == 0.0
+    assert "p42_tillford_effekt" not in runtime.web.data
+    assert runtime.integrator.totals == (None, None)
+    freezer.tick(timedelta(seconds=INTERVAL))
+    await _fire(hass, INTERVAL + 10)
+    assert "p42_tillford_effekt" not in runtime.web.data
+    assert runtime.integrator.totals == (None, None)
 
 
 async def test_at_rest_the_reading_says_so_and_before_a_run_the_refrigerant_waits(

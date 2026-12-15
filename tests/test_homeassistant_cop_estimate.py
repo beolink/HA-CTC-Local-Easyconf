@@ -124,10 +124,18 @@ class PumpPanel(LivePanel):
         return await super().async_vars(screen)
 
 
+#: Noon, far from any midnight: the day's sums are kept by the local day, and
+#: the tests' Home Assistant keeps Pacific time, so on the real clock a harvest
+#: half an hour on fell on the next day between 07:30 and 08:00 UTC and the
+#: day's figure was empty.
+NOON = datetime(2026, 10, 15, 19, 0, tzinfo=dt_util.UTC)
+
+
 @pytest.fixture(autouse=True)
-def pump_panel(stubs, monkeypatch):
+def pump_panel(stubs, monkeypatch, freezer):
     LivePanel.instances.clear()
     PANEL.update(heat=24, inverter=20, evaporation=20, condensation=380)
+    freezer.move_to(NOON)
     CLOCK["now"] = dt_util.utcnow().replace(microsecond=0)
     monkeypatch.setattr(integration, "CtcWebClient", PumpPanel)
     monkeypatch.setattr(coordinator, "utcnow", lambda: CLOCK["now"])

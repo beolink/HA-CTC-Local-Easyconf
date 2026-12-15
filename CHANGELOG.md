@@ -38,7 +38,15 @@ Releases. This file collects what is on its way into the next release.
   compressor runs. Both now read as no value. The integration's own sums of
   the display's two powers had taken the marker at its word, 950 kWh in
   fifteen hours on one installation: sums whose last reading was the marker
-  start again from zero.
+  start again from zero. A display row that reads the marker leaves nothing
+  standing, where a row that is merely silent keeps its last value until it
+  has gone stale, and a marker kept from before is dropped when the stored
+  harvest comes back at a restart. The sums take the two powers of one
+  harvest only.
+- The tests of the estimate under a real Home Assistant no longer fail for
+  half an hour a day. The day's sums are kept by the local day, the tests'
+  Home Assistant keeps Pacific time, and a harvest half an hour on fell on
+  the next day between 07:30 and 08:00 UTC. Their clock now stands at noon.
 
 ## 26.12.0 (2026-12-09)
 
