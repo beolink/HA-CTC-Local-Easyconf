@@ -70,6 +70,12 @@ MAX_STEPS = 120
 #: else in the house switching at the same moment, and is left out.
 OUTLIER_FROM = 6
 OUTLIER = 0.25
+#: Where the model's data sheet gives a line (models.datasheet_line), a step
+#: outside these shares of it is not this heat pump at all, from the first
+#: step on: the meter of something else, or a heat pump beside another load.
+#: Wide, since the data sheet read a tenth low against the one heat pump both
+#: were known for.
+DATASHEET_BOUNDS = (0.6, 1.6)
 
 #: The windows a step is read in, in seconds from the poll that saw the
 #: compressor change. Before: well clear of the change, which a poll every
@@ -140,12 +146,16 @@ class PowerModel:
     """The line through the steps: the power against the condensing temperature.
 
     ``rated`` is the height the owner typed, in kilowatts at :data:`REFERENCE`,
-    or None. It is the line's height until :data:`MIN_STEPS` have been learnt,
-    and for good where nothing is learnt.
+    or None, and ``datasheet`` the line CTC's data sheet gives the model
+    (models.Line), or None for a model the register does not hold. Until
+    :data:`MIN_STEPS` have been learnt, and for good where nothing is learnt,
+    the line's height is the typed one, else the data sheet's, and its slope
+    the data sheet's where there is one.
     """
 
-    def __init__(self, rated: float | None = None) -> None:
+    def __init__(self, rated: float | None = None, datasheet: Any = None) -> None:
         self.rated = rated if rated and rated > 0 else None
+        self.datasheet = datasheet
         self.steps: list[Step] = []
         #: The steps left out for lying too far from the line.
         self.rejected = 0
@@ -157,14 +167,30 @@ class PowerModel:
         return len(self.steps) >= MIN_STEPS
 
     @property
+    def basis(self) -> str | None:
+        """What the line's height rests on: "learnt", "typed", "datasheet", or None without one."""
+        if self.learnt:
+            return "learnt"
+        if self.rated is not None:
+            return "typed"
+        return None if self.datasheet is None else "datasheet"
+
+    def _by_datasheet(self, condensing: float) -> float | None:
+        sheet = self.datasheet
+        if sheet is None:
+            return None
+        return sheet.level * (1 + sheet.slope * (condensing - REFERENCE))
+
+    @property
     def slope(self) -> float:
-        """The share more per degree: the steps' own where they span enough, else the default."""
+        """The share more per degree: the steps' own where they span enough, else the given."""
+        given = DEFAULT_SLOPE if self.datasheet is None else self.datasheet.slope
         if len(self.steps) < SLOPE_STEPS:
-            return DEFAULT_SLOPE
+            return given
         temperatures = sorted(step.condensing for step in self.steps)
         tenth = len(temperatures) // 10
         if temperatures[-1 - tenth] - temperatures[tenth] < SLOPE_SPAN:
-            return DEFAULT_SLOPE
+            return given
         # Theil and Sen: the median of the slopes between every two steps far
         # enough apart to have one, which a few steps gone astray do not move.
         slopes = [
@@ -174,19 +200,21 @@ class PowerModel:
             if abs(later.condensing - earlier.condensing) >= 1.0
         ]
         if not slopes:
-            return DEFAULT_SLOPE
+            return given
         per_degree = statistics.median(slopes)
         middle = statistics.median(step.kw for step in self.steps)
         if middle <= 0:
-            return DEFAULT_SLOPE
+            return given
         low, high = SLOPE_BOUNDS
         return min(high, max(low, per_degree / middle))
 
     @property
     def level(self) -> float | None:
-        """The power at :data:`REFERENCE`, in kilowatts: learnt, else typed, else None."""
+        """The power at :data:`REFERENCE`, in kilowatts: learnt, typed, the data sheet's or None."""
         if not self.learnt:
-            return self.rated
+            if self.rated is not None or self.datasheet is None:
+                return self.rated
+            return self.datasheet.level
         slope = self.slope
         return statistics.median(
             step.kw / (1 + slope * (step.condensing - REFERENCE)) for step in self.steps
@@ -205,6 +233,10 @@ class PowerModel:
 
     def add(self, step: Step) -> bool:
         """Take one step. False where it lies too far from the line to be the heat pump alone."""
+        sheet = self._by_datasheet(step.condensing)
+        if sheet and not DATASHEET_BOUNDS[0] <= step.kw / sheet <= DATASHEET_BOUNDS[1]:
+            self.rejected += 1
+            return False
         if len(self.steps) >= OUTLIER_FROM:
             expected = self.power(step.condensing)
             if expected and abs(step.kw / expected - 1) > OUTLIER:
@@ -250,9 +282,12 @@ class PowerModel:
         """The line as the sensor's attributes and the diagnostics show it."""
         level = self.level
         last = self.steps[-1] if self.steps else None
+        sheet = self.datasheet
         return {
             "steps": len(self.steps),
             "steps_left_out": self.rejected,
+            "basis": self.basis,
+            "datasheet_power_at_reference_kw": None if sheet is None else round(sheet.level, 2),
             "power_at_reference_kw": None if level is None else round(level, 2),
             "reference_condensing_c": REFERENCE,
             "slope_percent_per_degree": round(self.slope * 100, 2),
@@ -411,10 +446,12 @@ class EnergyEstimate:
     handed in), which the line is kept beside in the same store.
     """
 
-    def __init__(self, source: str, sums: Any, rated: float | None = None) -> None:
+    def __init__(
+        self, source: str, sums: Any, rated: float | None = None, datasheet: Any = None
+    ) -> None:
         self.source = source if source in SOURCES else SOURCE_NONE
         self.sums = sums
-        self.model = PowerModel(rated)
+        self.model = PowerModel(rated, datasheet)
         self.model.load((getattr(sums, "extra", None) or {}).get("power_model"))
         self.watch = StepWatch()
         self._meter: tuple[datetime, float] | None = None

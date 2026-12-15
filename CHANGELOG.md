@@ -29,6 +29,18 @@ Releases. This file collects what is on its way into the next release.
   beside it, or two changes close together give no step that time. The
   sensor's attributes show the line: the number of steps, the power at a
   condensing temperature of 55 °C, the slope and the last step.
+- **A register of CTC's data sheets**, 27 models by the code the controller
+  names them with: the EcoAir 400, 500M, 600M and 700M and the EcoPart 400,
+  600M, Pro, Basic and XL, each with its refrigerant, its kind of compressor
+  and every operating point CTC publishes, with the document each figure
+  stands in. The refrigerant is known from it at once, where the display
+  names it only once the compressor has run. A compressor of fixed speed has
+  a power to start from, so the rated power can be left empty for a model the
+  register holds, and the house's meter has a figure from the first poll. And
+  a step far from the data sheet's line is left out from the first step on.
+  Against the one heat pump both are known for, an EcoAir 420, the data sheet
+  reads a tenth low with the same slope, so the meter's figure takes over as
+  soon as it has three steps.
 - On the CTC page the four stand among the energy readings, and *Energy per
   day* draws the estimated energies beside the immersion heater's counter on
   a pump whose own counters stand still.

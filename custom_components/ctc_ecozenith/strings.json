@@ -99,7 +99,7 @@
         "none": "No estimate",
         "meter": "A meter on the heat pump alone",
         "house": "The house's meter, learnt at each start and stop",
-        "rated": "A rated power typed in below"
+        "rated": "A rated power: typed in below, or the model's from CTC's data sheet"
       }
     }
   },
@@ -169,7 +169,7 @@
         },
         "data_description": {
           "power_entity": "A power sensor in W or kW. For the house's meter, pick what the house consumes, not what it buys from the grid, where a battery or solar panels sit in between. It should report at least once a minute.",
-          "rated_power": "What the heat pump draws in operation at a flow of about 50 °C, in kilowatts, from its data sheet or a clamp meter. Used alone where there is no meter, and until the first steps have been learnt where the house's meter is used."
+          "rated_power": "What the heat pump draws in operation at a flow of about 50 °C, in kilowatts, from a clamp meter or its data sheet. Leave it empty to use the figure from CTC's data sheet for the model, where the integration's register holds it: every EcoAir 400 and EcoPart 400. Used alone where there is no meter, and until the first steps have been learnt where the house's meter is used."
         }
       }
     },
@@ -184,7 +184,7 @@
       "page_gap": "The page was found but could not be read whole: a screen or a caption did not answer. Nothing has been saved; try again in a moment.",
       "display_silent": "The display stopped answering during the search. Nothing has been saved.",
       "power_entity_needed": "Pick the electricity meter that source is to read.",
-      "rated_power_needed": "Type in the rated power that source is to use."
+      "rated_power_needed": "Type in the rated power that source is to use: this model is not in the register of CTC's data sheets."
     },
     "abort": {
       "panel_busy": "The panel is in use right now: the integration is reading the display's pages or walking its menu. Try again in a moment. Nothing has been changed.",

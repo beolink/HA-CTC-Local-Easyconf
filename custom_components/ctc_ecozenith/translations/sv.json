@@ -99,7 +99,7 @@
         "none": "Ingen uppskattning",
         "meter": "En mätare på enbart värmepumpen",
         "house": "Husets mätare, inlärt vid varje start och stopp",
-        "rated": "En märkeffekt angiven nedan"
+        "rated": "En märkeffekt: angiven nedan, eller modellens ur CTC:s datablad"
       }
     }
   },
@@ -169,7 +169,7 @@
         },
         "data_description": {
           "power_entity": "En effektsensor i W eller kW. För husets mätare: välj det huset förbrukar, inte det som köps från nätet, där ett batteri eller solceller sitter emellan. Den bör rapportera minst en gång i minuten.",
-          "rated_power": "Det värmepumpen drar i drift vid en framledning på cirka 50 °C, i kilowatt, ur databladet eller mätt med tångamperemeter. Används ensam där ingen mätare finns, och tills de första stegen är inlärda där husets mätare används."
+          "rated_power": "Det värmepumpen drar i drift vid en framledning på cirka 50 °C, i kilowatt, mätt med tångamperemeter eller ur databladet. Lämna tomt för att använda värdet ur CTC:s datablad för modellen, där integrationens register har den: alla EcoAir 400 och EcoPart 400. Används ensam där ingen mätare finns, och tills de första stegen är inlärda där husets mätare används."
         }
       }
     },
@@ -184,7 +184,7 @@
       "page_gap": "Sidan hittades men gick inte att läsa hel: en skärm eller en rubrik svarade inte. Inget har sparats; försök igen om en stund.",
       "display_silent": "Displayen slutade svara under sökningen. Inget har sparats.",
       "power_entity_needed": "Välj elmätaren som den källan ska läsa.",
-      "rated_power_needed": "Ange märkeffekten som den källan ska använda."
+      "rated_power_needed": "Ange märkeffekten som den källan ska använda: modellen finns inte i registret över CTC:s datablad."
     },
     "abort": {
       "panel_busy": "Panelen används just nu: integrationen läser displayens sidor eller går genom menyn. Försök om en stund. Inget har ändrats.",

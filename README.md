@@ -158,9 +158,40 @@ what there is to go by:
     in the house switching at the same moment, which are left out. A house
     that is unsteady around a start gives no step that time; a meter that
     reports less often than once a minute gives none at all.
-  - **A rated power**, typed in, for a house with no meter: the same line at
-    the height typed, and rougher. It also serves until the first steps are
-    in where the house's meter is used.
+  - **A rated power**, for a house with no meter: the same line at a height
+    that is typed in, or left empty, the model's own from CTC's data sheet.
+    It also serves until the first steps are in where the house's meter is
+    used.
+
+**The register of CTC's data sheets.** The integration carries what CTC
+publishes for each outdoor unit and cooling module, by the code the controller
+names it with: the EcoAir 400, 500M, 600M and 700M series and the EcoPart 400,
+600M, Pro, Basic and XL, 27 models, each with its refrigerant, its kind of
+compressor and its operating points, heat output, electrical input and
+coefficient of performance at a source and a flow temperature, read off
+CTC's installation manuals and product sheets with the document each figure
+stands in (`model_data.py`). It is used for three things. The refrigerant is
+known from the first moment, where the display names it only once the
+compressor has run, and what the display then says is held to be right. A
+compressor of fixed speed has a power to start from, the line through its
+data sheet's points. And a step read off the house's meter that is far from
+that line, the meter of something else, is left out from the first step on.
+
+How good is a data sheet against a meter? For the one heat pump both are
+known for, an EcoAir 420, the data sheet's line reads 5.1 kW at a condensing
+temperature of 55 °C where the house's meter showed 5.7 kW, with the same
+slope, 1.4 per cent a degree: a tenth low. A data sheet is a new heat pump in
+a test room at a handful of points, and the meter is this one as it runs,
+with its fan and its charge pump. So the data sheet is where the figure
+starts and the meter where it ends up. For the EcoAir 400 series CTC's own
+documents give the points at a flow of 35 °C only, and the points above are
+from the manuals of Regulus, CTC's distributor in the Czech Republic.
+
+The heat pumps with an inverter get no power out of the register. CTC gives
+their points as max, nominal and min without the compressor speed each was
+measured at, so they do not say what such a heat pump draws at a given speed,
+and it says so itself: the display's row *Inverter Motoreffekt* is measured,
+where a figure from the speed and a data sheet would be a guess.
 
 The electricity is about as good as the meter it was learnt from. The heat is
 as rough as the estimated coefficient of performance, and its attribute

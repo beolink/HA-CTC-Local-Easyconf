@@ -106,6 +106,7 @@ from .keys import (
 )
 from .modbus_api import CtcModbusClient, CtcModbusError, note_moved
 from .modbus_probe import ANSWERED, BUSY, REJECTED, SILENT, async_classify
+from .models import datasheet_line
 from .page_search import MAX_DEPTH, MAX_TAPS, PageSearch, async_search_page_locked
 from .web_api import CtcWebClient, CtcWebError
 
@@ -1360,7 +1361,10 @@ class CtcOptionsFlow(config_entries.OptionsFlow):
             rated = power_typed(user_input.get(CONF_RATED_POWER))
             if source in ("meter", "house") and entity is None:
                 errors["base"] = "power_entity_needed"
-            elif source == "rated" and rated is None:
+            elif source == "rated" and rated is None and datasheet_line(self._model()) is None:
+                # Nothing typed is the data sheet's figure, for a model the
+                # register holds one for (models.py); for any other it is
+                # nothing at all.
                 errors["base"] = "rated_power_needed"
             else:
                 self._pending.update({
@@ -1402,6 +1406,13 @@ class CtcOptionsFlow(config_entries.OptionsFlow):
             }
         )
         return self.async_show_form(step_id=STEP_POWER, data_schema=schema, errors=errors)
+
+    def _model(self) -> Any:
+        """What the controller names the heat pump: off the running entry, else as stored."""
+        runtime = getattr(self._entry, "runtime_data", None)
+        found = getattr(getattr(runtime, "identity", None), "heatpump_model", None)
+        stored = self._entry.options.get(CONF_IDENTITY)
+        return found or (stored.get("heatpump_model") if isinstance(stored, dict) else None)
 
     async def async_step_find_page(
         self, user_input: dict[str, Any] | None = None

@@ -388,3 +388,57 @@ def test_an_unknown_source_is_none(pm):
     assert energy.source == "none"
     energy.poll(_at(0), running=True, condensing=55.0, share=3.0)
     assert energy.now == pm.Powers(None, None)
+
+
+# ------------------------------------------------------------ the data sheet's line
+
+
+def _sheet(level=5.13, slope=0.0141):
+    return load("models").Line(level, slope)
+
+
+def test_the_data_sheet_is_the_height_where_nothing_is_typed_or_learnt(pm):
+    model = pm.PowerModel(datasheet=_sheet())
+    assert model.basis == "datasheet"
+    assert model.power(55.0) == pytest.approx(5.13)
+    # Its own slope, not the default: 1.41 per cent a degree.
+    assert model.power(65.0) == pytest.approx(5.13 * 1.141)
+    # What the owner typed goes before the data sheet, and the steps before both.
+    typed = pm.PowerModel(rated=6.0, datasheet=_sheet())
+    assert typed.basis == "typed" and typed.power(55.0) == pytest.approx(6.0)
+    for i in range(3):
+        typed.add(_step(pm, 5.7, 55.0, i))
+    assert typed.basis == "learnt" and typed.power(55.0) == pytest.approx(5.7)
+    assert pm.PowerModel().basis is None
+
+
+def test_a_step_far_from_the_data_sheet_is_not_this_heat_pump(pm):
+    """From the first step on: a 2 kW pool pump or a 11 kW car charger is no EcoAir 420."""
+    model = pm.PowerModel(datasheet=_sheet())
+    assert model.add(_step(pm, 2.0, 55.0)) is False
+    assert model.add(_step(pm, 11.0, 55.0, 1)) is False
+    assert model.rejected == 2 and model.steps == []
+    # The heat pump itself, a tenth above its data sheet, is kept.
+    assert model.add(_step(pm, 5.7, 55.0, 2)) is True
+    assert model.add(_step(pm, 6.3, 62.0, 3)) is True
+
+
+def test_the_line_shows_what_it_rests_on_beside_the_data_sheet(pm):
+    model = pm.PowerModel(datasheet=_sheet())
+    section = model.section()
+    assert section["basis"] == "datasheet"
+    assert section["datasheet_power_at_reference_kw"] == 5.13
+    assert section["power_at_reference_kw"] == 5.13
+    for i in range(3):
+        model.add(_step(pm, 5.7, 55.0, i))
+    section = model.section()
+    assert (section["basis"], section["power_at_reference_kw"]) == ("learnt", 5.7)
+    assert section["datasheet_power_at_reference_kw"] == 5.13
+
+
+def test_the_houses_meter_has_a_figure_from_the_first_poll_with_a_data_sheet(pm):
+    sums = load("integrate").EstimateIntegrator(FakeStore(), zone=STOCKHOLM)
+    run(sums.async_load())
+    energy = pm.EnergyEstimate("house", sums, None, _sheet())
+    energy.poll(_at(0), running=True, condensing=55.0, share=3.0)
+    assert energy.now.electric == pytest.approx(5.13) and energy.now.reason is None

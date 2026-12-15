@@ -714,7 +714,9 @@ _ENERGY_WHAT = Text(
     "Inverter Motoreffekt delat med 0,95, läst vid varje skörd av displayen. Med husets elmätare "
     "lär sig integrationen pumpens effekt av steget i husets förbrukning varje gång kompressorn "
     f"startar och stannar, och lägger en linje genom stegen, effekt mot kondenseringstemperatur; "
-    f"efter {MIN_STEPS} steg finns ett tal. Ett steg där något annat i huset slog om samtidigt "
+    f"efter {MIN_STEPS} steg finns ett tal. Tills dess, och där ingen mätare finns, används "
+    "en angiven märkeffekt eller annars modellens effekt ur CTC:s datablad, där registret har "
+    "modellen. Ett steg där något annat i huset slog om samtidigt "
     "ligger långt från linjen och lämnas utanför. Värmen är elen gånger den uppskattade "
     "värmefaktorn ur köldmediekretsens tryck, och ingen värme räknas under avfrostning.",
     "An estimate for a heat pump that measures neither its electricity nor its heat, as an "
@@ -725,8 +727,9 @@ _ENERGY_WHAT = Text(
     "harvest of the display. "
     "With the house's meter the integration learns the heat pump's power from the step in what "
     "the house draws each time the compressor starts and stops, and reads a line through the "
-    f"steps, power against condensing temperature; after {MIN_STEPS} steps there is a figure. A "
-    "step where something else in the house switched at the same moment lies far from the line "
+    f"steps, power against condensing temperature; after {MIN_STEPS} steps there is a figure. "
+    "Until then, and where there is no meter, a rated power typed in is used, or else the "
+    "model's power from CTC's data sheet, where the register holds the model. A step where something else in the house switched at the same moment lies far from the line "
     "and is left out. The heat is the electricity times the estimated coefficient of "
     "performance from the refrigerant circuit's pressures, and no heat counts during a defrost.",
 )
@@ -1657,8 +1660,9 @@ POWER_REASONS: dict[str, Text] = {
         "are needed, and the attribute steps says how many there are",
     ),
     NO_RATED: Text(
-        "ingen märkeffekt är angiven",
-        "no rated power has been typed in",
+        "ingen märkeffekt är angiven, och modellen finns inte i registret över CTC:s datablad",
+        "no rated power has been typed in, and the model is not in the register of CTC's "
+        "data sheets",
     ),
     NO_CIRCUIT: Text(
         "köldmediet eller trycken är inte avlästa ännu: köldmediet läses av displayens rader "

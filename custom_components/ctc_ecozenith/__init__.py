@@ -147,6 +147,7 @@ from .keys import (
 )
 from .modbus_api import CtcModbusClient, hold_library_quiet
 from .modbus_probe import BUSY, CLOSED, async_classify_cached
+from .models import datasheet_line, refrigerant_of
 from .power_model import SOURCE_HOUSE, SOURCE_METER, SOURCE_NONE, EnergyEstimate, kilowatts
 from .refrigerant import (
     CURVES as REFRIGERANT_CURVES,
@@ -1651,6 +1652,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: CtcConfigEntry) -> bool:
         def _pressure() -> None:
             # Every poll is noted, so the sums stand ready the day they are
             # the ones shown; a round that failed is no reading.
+            if runtime.refrigerant is None:
+                # Until the display has named it, the refrigerant CTC's
+                # documents give the model (models.py). Not kept with the
+                # sums: what the display says is, and is held to be right.
+                known = refrigerant_of(runtime.identity.heatpump_model)
+                if known in REFRIGERANT_CURVES:
+                    _LOGGER.info(
+                        "The circuit's pressures are read by %s, the refrigerant CTC's data "
+                        "sheet gives a %s, until the display's own pairs have named it",
+                        known, runtime.identity.heatpump_model,
+                    )
+                    runtime.refrigerant = known
             if not modbus.last_update_success or runtime.refrigerant is None:
                 return
             pair = pressure_pair(
@@ -1804,7 +1817,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: CtcConfigEntry) -> bool:
             zone=dt_util.get_default_time_zone(),
         )
         await energy_sums.async_load()
-        energy = EnergyEstimate(source, energy_sums, _positive(options.get(CONF_RATED_POWER)))
+        energy = EnergyEstimate(
+            source, energy_sums, _positive(options.get(CONF_RATED_POWER)),
+            # What CTC's data sheet gives the model, as the height to start
+            # from and to hold the steps against; None for a model the
+            # register does not hold, or one not read off the display yet.
+            datasheet_line(runtime.identity.heatpump_model),
+        )
         runtime.energy = energy
         meter_entity = options.get(CONF_POWER_ENTITY)
         if source in (SOURCE_METER, SOURCE_HOUSE) and meter_entity:

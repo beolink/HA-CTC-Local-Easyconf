@@ -29,20 +29,26 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 
 from test_homeassistant import (  # noqa: F401  (the fixtures travel by import)
+    IDENTITY,
+    READINGS,
     FakeModbus,
     _entity_id,
     _needs_auto_asyncio_mode,
     stubs_fixture,
 )
 from test_homeassistant_cop_pressure import (  # noqa: F401
+    AT_REST,
     EXPECTED,
+    PANEL,
     _entry,
     _start,
     pump_panel,
 )
 from test_homeassistant_harvest import _fire
 
+from custom_components.ctc_ecozenith import models as register
 from custom_components.ctc_ecozenith.const import (
+    CONF_IDENTITY,
     CONF_POWER_ENTITY,
     CONF_POWER_SETUP,
     CONF_POWER_SOURCE,
@@ -213,3 +219,57 @@ async def test_the_houses_meter_teaches_the_power_at_each_start_and_stop(
     # The line is kept with the sums, for the restart.
     stored = hass_storage[f"{DOMAIN}_{entry.entry_id}_energy_estimate"]["data"]
     assert len(stored["extra"]["power_model"]["steps"]) == 4
+
+
+# ------------------------------------------------------------ the register of data sheets
+
+EA420 = {CONF_IDENTITY: {**IDENTITY, "heatpump_model": "EA420"}}
+#: The EcoAir 420's line by CTC's data sheet, at the stand-in's condensing temperature.
+SHEET = register.datasheet_line("EA420")
+SHEET_KW = SHEET.level * (1 + SHEET.slope * (CONDENSING - 55.0))
+
+
+async def test_nothing_typed_is_the_models_figure_from_ctcs_data_sheet(
+    hass, hass_storage, stubs, freezer
+):
+    entry = await _with(hass, **EA420, **{CONF_POWER_SOURCE: "rated"})
+    await _fire(hass, MIN_FIRST_DELAY + 1)
+    await _poll(hass, freezer, entry)
+    supplied = _sensor(hass, "est_power_in")
+    assert float(supplied.state) == pytest.approx(SHEET_KW, abs=0.01)
+    assert 5.0 < SHEET_KW < 5.4
+    assert entry.runtime_data.energy.model.basis == "datasheet"
+
+
+async def test_the_form_takes_no_rated_power_for_a_model_in_the_register_only(
+    hass, hass_storage, stubs, freezer
+):
+    known = await _with(hass, **EA420)
+    flow = await hass.config_entries.options.async_init(known.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {CONF_POWER_SETUP: True}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_POWER_SOURCE: "rated"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert known.options[CONF_POWER_SOURCE] == "rated"
+    assert known.options[CONF_RATED_POWER] is None
+
+
+async def test_the_register_names_the_refrigerant_before_the_display_has(
+    hass, hass_storage, stubs, freezer, monkeypatch
+):
+    """A heat pump at rest: both sides at 6.5 bar, which names no refrigerant by itself."""
+    PANEL["vars"] = list(AT_REST)
+    for address, raw in {62017: 1, 62077: 65, 62067: 66}.items():
+        monkeypatch.setitem(READINGS, address, raw)
+    entry = await _with(hass, **EA420)
+    await _fire(hass, MIN_FIRST_DELAY + 1)
+    await _poll(hass, freezer, entry)
+    assert entry.runtime_data.refrigerant == "R407C"
+    # Not kept with the sums: only what the display says is.
+    assert entry.runtime_data.pressure_estimate.extra == {}
+    state = hass.states.get(_entity_id(hass, "sensor", "cop_estimate_now"))
+    assert state.attributes["reason"] == "the compressor stands still"

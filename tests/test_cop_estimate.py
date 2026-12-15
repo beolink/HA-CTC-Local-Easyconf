@@ -464,6 +464,9 @@ def test_the_sums_as_the_diagnostics_hold_them(estimate_mod, integrate):
         "refrigerant_rows_found": False, "basis": "measured",
         "carnot": {"lifetime": None, "today": None},
         "refrigerant": None, "pressure": {"lifetime": None, "today": None},
+        # What the register of CTC's data sheets says of the model, and the
+        # estimated power and energy (tests/test_models.py, test_power_model.py).
+        "model": None, "energy": None,
     }
 
 

@@ -61,6 +61,7 @@ from typing import Any
 from .const import PERIOD_MARKERS
 from .cop import row_read_at
 from .integrate import Sums
+from .models import section as models_section
 from .refrigerant import dew_temperature
 
 #: The inverter's power row, matched on the label the panel printed.
@@ -564,11 +565,17 @@ def estimate_section(runtime: Any, when: datetime | None = None) -> dict[str, An
     ``basis`` says which of the three the sensors show.
     """
     integrator = getattr(runtime, "heat_estimate", None)
+    model = getattr(getattr(runtime, "identity", None), "heatpump_model", None)
+    energy = getattr(runtime, "energy", None)
     section: dict[str, Any] = {
         "heat_row_found": getattr(runtime, "power_out", None) is not None,
         "inverter_row_found": getattr(runtime, "inverter_power", None) is not None,
         "refrigerant_rows_found": getattr(runtime, "refrigerant_rows", None) is not None,
         "refrigerant": getattr(runtime, "refrigerant", None),
+        # What CTC's data sheet says of the model (models.py), and the
+        # estimated power and energy with the line learnt for it.
+        "model": models_section(model),
+        "energy": energy.section() if energy is not None else None,
         "basis": (
             BASIS_PRESSURE if uses_pressure(runtime)
             else BASIS_CARNOT if uses_carnot(runtime) else BASIS_MEASURED
