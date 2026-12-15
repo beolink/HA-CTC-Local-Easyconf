@@ -41,6 +41,7 @@ def test_every_model_is_named_as_the_controller_names_it(data):
 
 def test_the_series_asked_for_are_all_there(data):
     codes = {key.partition("@")[0] for key in data.MODELS}
+    assert {"EA105", "EA107", "EA109", "EA111", "EA115", "EA120", "EA125"} <= codes
     assert {"EA406", "EA408", "EA410", "EA415", "EA420"} <= codes
     assert {"EP406", "EP408", "EP410", "EP412", "EP414", "EP417"} <= codes
     assert {"EA510M", "EA520M", "EA610M", "EA614M", "EA622M"} <= codes
@@ -158,9 +159,29 @@ def test_every_compressor_of_fixed_speed_with_an_input_power_has_a_line(models, 
         has_power = any(point[4] is not None for point in entry["points"]) or "modules" in entry
         assert (line is not None) == has_power, key
         if line is not None:
-            # Within the rated power the manual gives, and no toy.
-            assert 0.5 * line.level < entry["rated_kw"] < 2.5 * line.level, key
+            # Within the rated power the manual gives, where it gives one, and no toy.
+            if entry["rated_kw"] is not None:
+                assert 0.5 * line.level < entry["rated_kw"] < 2.5 * line.level, key
             assert 0.005 <= line.slope <= 0.04, key
+
+
+def test_the_oldest_series_is_read_at_the_one_water_temperature_its_manuals_give(models, data):
+    """The EcoAir 100 series: the compressor's figures at 50 °C water for 105 to 111, at
+    8 °C out where the later series are given at 7, and at 45 °C water for 115 to 125."""
+    assert data.MODELS["EA105"]["series"] == "EcoAir 100"
+    assert data.MODELS["EA105"]["name"] == "CTC EcoAir 105"
+    # 1.9 kW at A8/W50, a condensing temperature of 55 °C: the reference itself.
+    assert models.datasheet_line("EA105").level == pytest.approx(1.9)
+    assert models.datasheet_line("EA111").level == pytest.approx(3.4)
+    # 5.5 kW at A7/W45, brought up to the reference at two per cent a degree.
+    assert models.datasheet_line("EA120").level == pytest.approx(5.5 / 0.9)
+    for code in ("EA105", "EA107", "EA109", "EA111", "EA115", "EA120", "EA125"):
+        assert models.refrigerant_of(code) == "R407C"
+        assert models.compressor_of(code) == "fixed"
+        line = models.datasheet_line(code)
+        assert line.slope == load("power_model").DEFAULT_SLOPE and not line.third_party
+        # No coefficient of performance is printed in those manuals.
+        assert all(point[5] is None for point in data.MODELS[code]["points"])
 
 
 def test_a_unit_of_two_modules_is_the_sum_of_them(models):

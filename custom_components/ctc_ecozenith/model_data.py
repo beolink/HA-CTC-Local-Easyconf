@@ -20,6 +20,15 @@ points are given as max, nominal and min without the compressor speed each was
 measured at, except the 500M's, so they do not say what a heat pump draws at a
 given speed.
 
+The EcoAir 100 series, 105 to 125, is the oldest in the register, from manuals
+of 2009 and earlier. They give the compressor's output and input at one water
+temperature, 50 °C for 105 to 111 and 45 °C for 115 to 125, at three outdoor
+temperatures, name no standard and print no coefficient of performance, and
+the figures are the compressor's, without the fan. CTC's matrix of heat pumps
+and controllers of 2026 does not list the series, so that a controller names
+one EA105, as it names the later series, is the pattern and not something
+seen.
+
 A point is (name, mode, rps, heat in kW, input in kW, COP, source): the name as
 CTC writes it, A7/W35 for air at 7 °C and a flow of 35 °C, B0 for brine; the
 mode max, nominal or min for an inverter, None for a compressor of fixed speed;
@@ -107,7 +116,15 @@ _SOURCES = {'ea400_man': ('Installations- och skötselanvisning CTC EcoAir 400, 
  'epxl_man': ('Installations- och skötselanvisning CTC EcoPart XL, Modell 424-434 '
               '(162 101 59-4, 2014-04-14)',
               'https://ctc.se/file-download/82efae82ff8d57be6613fef98d753a4b.pdf',
-              'kap. 1 Tekniska data, 1.1 Tabell 400V 3N~, s. 11')}
+              'kap. 1 Tekniska data, 1.1 Tabell 400V 3N~, s. 11'),
+ 'eav3_105': ('Installations- och skötselanvisning CTC EcoAir Modell '
+              '105/107/109/111 (161 501 93/5)',
+              'https://ctc.se/file-download/61def7946f2918fa0dbd1d0e37226916.pdf',
+              'Tekniska data, s. 20'),
+ 'eav3_115': ('Installations- och skötselanvisning CTC EcoAir Modell 115/120/125 '
+              '(161 501 52/4, 2009-11-10)',
+              'https://ctc.se/file-download/01ba5558be998d154410c77bf2753c4f.pdf',
+              'Tekniska data, s. 36')}
 
 #: The documents: (title, address, where in it).
 SOURCES: dict[str, tuple[str, str, str]] = _SOURCES
@@ -115,7 +132,70 @@ SOURCES: dict[str, tuple[str, str, str]] = _SOURCES
 #: The sources that are not CTC's own.
 THIRD_PARTY = frozenset(['regulus_406_410', 'regulus_415_420'])
 
-MODELS: dict[str, dict[str, Any]] = {'EA406': {'name': 'CTC EcoAir 406',
+MODELS: dict[str, dict[str, Any]] = {'EA105': {'name': 'CTC EcoAir 105',
+           'series': 'EcoAir 100',
+           'kind': 'air',
+           'compressor': 'fixed',
+           'refrigerant': 'R407C',
+           'rated_kw': None,
+           'points': (('A-10/W50', None, None, 3.6, 1.5, None, 'eav3_105'),
+                      ('A0/W50', None, None, 4.8, 1.7, None, 'eav3_105'),
+                      ('A8/W50', None, None, 5.7, 1.9, None, 'eav3_105'))},
+ 'EA107': {'name': 'CTC EcoAir 107',
+           'series': 'EcoAir 100',
+           'kind': 'air',
+           'compressor': 'fixed',
+           'refrigerant': 'R407C',
+           'rated_kw': None,
+           'points': (('A-10/W50', None, None, 4.9, 2.1, None, 'eav3_105'),
+                      ('A0/W50', None, None, 6.1, 2.4, None, 'eav3_105'),
+                      ('A8/W50', None, None, 7.1, 2.5, None, 'eav3_105'))},
+ 'EA109': {'name': 'CTC EcoAir 109',
+           'series': 'EcoAir 100',
+           'kind': 'air',
+           'compressor': 'fixed',
+           'refrigerant': 'R407C',
+           'rated_kw': None,
+           'points': (('A-10/W50', None, None, 5.7, 2.6, None, 'eav3_105'),
+                      ('A0/W50', None, None, 7.4, 2.8, None, 'eav3_105'),
+                      ('A8/W50', None, None, 8.6, 3.0, None, 'eav3_105'))},
+ 'EA111': {'name': 'CTC EcoAir 111',
+           'series': 'EcoAir 100',
+           'kind': 'air',
+           'compressor': 'fixed',
+           'refrigerant': 'R407C',
+           'rated_kw': None,
+           'points': (('A-10/W50', None, None, 6.6, 2.9, None, 'eav3_105'),
+                      ('A0/W50', None, None, 8.3, 3.2, None, 'eav3_105'),
+                      ('A8/W50', None, None, 9.8, 3.4, None, 'eav3_105'))},
+ 'EA115': {'name': 'CTC EcoAir 115',
+           'series': 'EcoAir 100',
+           'kind': 'air',
+           'compressor': 'fixed',
+           'refrigerant': 'R407C',
+           'rated_kw': None,
+           'points': (('A-7/W45', None, None, 9.2, 3.5, None, 'eav3_115'),
+                      ('A2/W45', None, None, 11.7, 3.5, None, 'eav3_115'),
+                      ('A7/W45', None, None, 13.2, 3.9, None, 'eav3_115'))},
+ 'EA120': {'name': 'CTC EcoAir 120',
+           'series': 'EcoAir 100',
+           'kind': 'air',
+           'compressor': 'fixed',
+           'refrigerant': 'R407C',
+           'rated_kw': None,
+           'points': (('A-7/W45', None, None, 13.5, 5.0, None, 'eav3_115'),
+                      ('A2/W45', None, None, 16.8, 5.2, None, 'eav3_115'),
+                      ('A7/W45', None, None, 18.6, 5.5, None, 'eav3_115'))},
+ 'EA125': {'name': 'CTC EcoAir 125',
+           'series': 'EcoAir 100',
+           'kind': 'air',
+           'compressor': 'fixed',
+           'refrigerant': 'R407C',
+           'rated_kw': None,
+           'points': (('A-7/W45', None, None, 17.2, 6.7, None, 'eav3_115'),
+                      ('A2/W45', None, None, 22, 7.1, None, 'eav3_115'),
+                      ('A7/W45', None, None, 25, 7.4, None, 'eav3_115'))},
+ 'EA406': {'name': 'CTC EcoAir 406',
            'series': 'EcoAir 400',
            'kind': 'air',
            'compressor': 'fixed',

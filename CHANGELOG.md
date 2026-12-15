@@ -29,9 +29,9 @@ Releases. This file collects what is on its way into the next release.
   beside it, or two changes close together give no step that time. The
   sensor's attributes show the line: the number of steps, the power at a
   condensing temperature of 55 °C, the slope and the last step.
-- **A register of CTC's data sheets**, 27 models by the code the controller
-  names them with: the EcoAir 400, 500M, 600M and 700M and the EcoPart 400,
-  600M, Pro, Basic and XL, each with its refrigerant, its kind of compressor
+- **A register of CTC's data sheets**, 34 models by the code the controller
+  names them with: the EcoAir 100, 400, 500M, 600M and 700M and the EcoPart
+  400, 600M, Pro, Basic and XL, each with its refrigerant, its kind of compressor
   and every operating point CTC publishes, with the document each figure
   stands in. The refrigerant is known from it at once, where the display
   names it only once the compressor has run. A compressor of fixed speed has

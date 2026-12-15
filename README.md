@@ -165,8 +165,8 @@ what there is to go by:
 
 **The register of CTC's data sheets.** The integration carries what CTC
 publishes for each outdoor unit and cooling module, by the code the controller
-names it with: the EcoAir 400, 500M, 600M and 700M series and the EcoPart 400,
-600M, Pro, Basic and XL, 27 models, each with its refrigerant, its kind of
+names it with: the EcoAir 100, 400, 500M, 600M and 700M series and the EcoPart
+400, 600M, Pro, Basic and XL, 34 models, each with its refrigerant, its kind of
 compressor and its operating points, heat output, electrical input and
 coefficient of performance at a source and a flow temperature, read off
 CTC's installation manuals and product sheets with the document each figure
@@ -185,7 +185,12 @@ a test room at a handful of points, and the meter is this one as it runs,
 with its fan and its charge pump. So the data sheet is where the figure
 starts and the meter where it ends up. For the EcoAir 400 series CTC's own
 documents give the points at a flow of 35 °C only, and the points above are
-from the manuals of Regulus, CTC's distributor in the Czech Republic.
+from the manuals of Regulus, CTC's distributor in the Czech Republic. The
+EcoAir 100 series, 105 to 125, is from manuals of 2009 and earlier, which
+give the compressor's own figures at one water temperature and name no
+standard; CTC's list of which heat pumps today's controllers run does not
+have the series, so it is in the register for the installation that has one
+all the same.
 
 The heat pumps with an inverter get no power out of the register. CTC gives
 their points as max, nominal and min without the compressor speed each was

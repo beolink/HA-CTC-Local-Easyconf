@@ -45,8 +45,9 @@ INVERTER = "inverter"
 #: the points are named by the flow, the line is against the condensing
 #: temperature. PT's EcoAir 420 condensed 5 to 6 degrees above its water out.
 APPROACH = 5.0
-#: The source temperature the line is read at: the middle of each scale, and
-#: the one every series has points for.
+#: The source temperature the line is read at: the middle of each scale, which
+#: every series but the oldest has points for. The EcoAir 105 to 111 are given
+#: at 8 °C, and the points nearest the reference are the ones read.
 _REFERENCE_SOURCE = {"air": 7.0, "brine": 0.0}
 _POINT = re.compile(r"^([AB])(-?\d+)/W(\d+)$")
 _CODE = re.compile(r"^(EA|EP)\d{3}M?$")
@@ -109,11 +110,19 @@ def _parse(point: str) -> tuple[str, float, float] | None:
 
 def _own_line(entry: dict[str, Any]) -> Line | None:
     """The line through one entry's points at the reference source, or None without any."""
-    source = _REFERENCE_SOURCE.get(entry.get("kind", ""))
+    wanted = _REFERENCE_SOURCE.get(entry.get("kind", ""))
+    with_power = [
+        (parsed, power, origin)
+        for name, _mode, _rps, _heat, power, _cop, origin in entry.get("points", ())
+        if (parsed := _parse(name)) is not None and power is not None
+    ]
+    if wanted is None or not with_power:
+        return None
+    source = min((parsed[1] for parsed, _power, _origin in with_power),
+                 key=lambda temperature: abs(temperature - wanted))
     readings: dict[float, tuple[float, bool]] = {}
-    for name, _mode, _rps, _heat, power, _cop, origin in entry.get("points", ()):
-        parsed = _parse(name)
-        if parsed is None or power is None or parsed[1] != source:
+    for parsed, power, origin in with_power:
+        if parsed[1] != source:
             continue
         condensing = parsed[2] + APPROACH
         # CTC's own figure for a temperature before another document's.
