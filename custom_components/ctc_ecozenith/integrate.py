@@ -41,6 +41,11 @@ _LOGGER = logging.getLogger(__name__)
 
 STORAGE_VERSION = 1
 
+#: What a supplied power read while the controller had none to give: 65 535 W
+#: (const.POWER_MARKER_KW). Up to 26.12.0 the display's row was taken at its
+#: word, and an EcoAir 420 summed 950 kWh of it in fifteen hours.
+_MARKER_KW = 65.5
+
 #: Longer than this between two harvests and what the pump did in between is
 #: unknown. The display is harvested every half hour by default, and a cycle that
 #: is skipped keeps its previous values, so two hours leaves room for a few missed
@@ -118,6 +123,17 @@ class PowerIntegrator:
                 self._last = (_parse(str(last[0])), float(last[1]), float(last[2]))
             except (TypeError, ValueError):
                 self._last = None
+        if self._last is not None and _MARKER_KW in self._last[1:]:
+            # Sums whose last reading was the marker were built on it: the
+            # marker stands for as long as the compressor runs, and a sum that
+            # has taken it in cannot be told from what it would have been.
+            # They start again from nothing, which is what was measured.
+            _LOGGER.info(
+                "The stored sums of the display's powers end in CTC's marker for no "
+                "value, 65.5 kW, and start again from zero"
+            )
+            self._out = self._in = self._hours = 0.0
+            self._last = None
 
     @property
     def totals(self) -> tuple[float | None, float | None]:
@@ -196,6 +212,9 @@ class EstimateIntegrator:
         self._day_out = 0.0
         self._day_in = 0.0
         self._day_hours = 0.0
+        #: What the owner of the sums keeps beside them in the same store, as
+        #: plain values: the refrigerant the pressures are read by.
+        self.extra: dict[str, Any] = {}
         self._loaded = False
 
     async def async_load(self) -> None:
@@ -205,6 +224,9 @@ class EstimateIntegrator:
         data = await self._store.async_load()
         if not isinstance(data, dict):
             return
+        extra = data.get("extra")
+        if isinstance(extra, dict):
+            self.extra = dict(extra)
         self._out = _number(data.get("out")) or 0.0
         self._in = _number(data.get("in")) or 0.0
         self._hours = _number(data.get("hours")) or 0.0
@@ -289,6 +311,7 @@ class EstimateIntegrator:
             }
             if today is not None
             else None,
+            **({"extra": dict(self.extra)} if self.extra else {}),
         }
 
     def save_soon(self) -> None:
@@ -296,6 +319,18 @@ class EstimateIntegrator:
         delay = getattr(self._store, "async_delay_save", None)
         if delay is not None:
             delay(self.as_dict, SAVE_DELAY)
+
+    def save_now(self) -> None:
+        """Write the sums down at once.
+
+        For sums that are added to more often than :data:`SAVE_DELAY`: every
+        call to save_soon puts the write off by the whole delay again, so sums
+        fed at every poll would be written only when Home Assistant stops. The
+        caller keeps the pace.
+        """
+        delay = getattr(self._store, "async_delay_save", None)
+        if delay is not None:
+            delay(self.as_dict, 0)
 
     async def async_save(self) -> None:
         await self._store.async_save(self.as_dict())

@@ -338,8 +338,16 @@ REPORTED_COP = (
 #: coefficient of performance: the integration's rough estimate of the same
 #: day (cop_estimate.py), which says on its own name that it is an estimate.
 #: Never both, so a pump that reports a figure is not drawn a second, rougher
-#: line beside it.
-_GRAPH_STAND_INS = {"graph_cop_today": ("cop_estimate_day",)}
+#: line beside it. The month of days draws the mean of the estimate as it
+#: stood through each day, which is the day's figure near enough: the sums
+#: begin again at midnight and the figure moves little within a day.
+_GRAPH_STAND_INS = {
+    "graph_cop_today": ("cop_estimate_day",),
+    "graph_cop": ("cop_estimate_day",),
+}
+#: The same for the overview's key figures: where the pump reports none, the
+#: estimate of the day stands where the day's own figure would.
+_KEY_STAND_INS = {"cop_day": "cop_estimate_day"}
 #: Lines a graph draws beside its own, never instead of them, on an axis of
 #: their own in the page's chart (CHART_CARD): the outdoor temperature beside
 #: the coefficient of performance, which on an air to water heat pump follows
@@ -1241,9 +1249,19 @@ def overview_sections(
         # of what the pump did when, needs the room.
         *(_graph_section(build, text, graph_id) for graph_id in _OVERVIEW_GRAPHS),
         _section(_heading(text["readings"], "mdi:gauge"),
-                 [build.readings(_KEY_READINGS)], column_span=4),
+                 [build.readings(_key_readings(build))], column_span=4),
     ]
     return [section for section in sections if section]
+
+
+def _key_readings(build: _Builder) -> tuple[str, ...]:
+    """The overview's key figures, with the estimate where the pump reports no figure."""
+    if build.cop_reported:
+        return _KEY_READINGS
+    return tuple(
+        _KEY_STAND_INS[key] if build.entity_id(_KEY_STAND_INS.get(key, "")) else key
+        for key in _KEY_READINGS
+    )
 
 
 def _overrides_section(build: _Builder, text: Mapping[str, str]) -> dict[str, Any] | None:

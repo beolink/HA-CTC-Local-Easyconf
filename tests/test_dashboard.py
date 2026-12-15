@@ -496,6 +496,29 @@ def test_the_days_cop_is_the_estimate_where_the_pump_reports_none(dashboard_view
     assert COP_TODAY not in _headings(_tab(dashboard_views, pump, "performance"))
 
 
+def test_the_estimate_stands_in_over_the_month_and_among_the_key_figures(
+    dashboard_views, pumps
+):
+    """A pump that reports no figure, as an EcoAir 420: the estimate wherever the day's was."""
+    entity = "sensor.ctc_ecozenith_i255_uppskattad_dygnsvarmefaktor"
+    pump = _with_estimate(pumps["vsh"], reported=False)
+    month = _section(_tab(dashboard_views, pump, "performance"), "Värmefaktor per dygn")
+    assert _lines(month["cards"][1], "cop") == [entity]
+    assert _lines(month["cards"][1], "temperature") == [pump["entities"]["outdoor_temp"]]
+    keys = _keys(pump, _section(_tab(dashboard_views, pump, "overview"), "Nyckeltal"))
+    assert "cop_estimate_day" in keys and "cop_day" not in keys
+    # A pump that reports its own keeps it in both places, and only that.
+    own = _with_estimate(pumps["vsh"], reported=True)
+    month = _section(_tab(dashboard_views, own, "performance"), "Värmefaktor per dygn")
+    assert entity not in _lines(month["cards"][1], "cop")
+    keys = _keys(own, _section(_tab(dashboard_views, own, "overview"), "Nyckeltal"))
+    assert "cop_day" in keys and "cop_estimate_day" not in keys
+    # And one without the estimate's sensor keeps the day's own, with its reason.
+    bare = {**pumps["vsh"], "cop_reported": False}
+    keys = _keys(bare, _section(_tab(dashboard_views, bare, "overview"), "Nyckeltal"))
+    assert "cop_day" in keys
+
+
 def test_a_description_from_before_the_word_keeps_the_pumps_own_figure(dashboard_views, pumps):
     pump = {**pumps["vsh"]}
     pump.pop("cop_reported", None)

@@ -109,6 +109,28 @@ quotient that cannot be right. The sensor stays available and empty rather than
 going unavailable, because an unavailable entity shows no attributes and the
 reason is the point.
 
+**An estimate where the counters give nothing.** Some heat pumps never fill
+the counters above: a 400 or 600 series outdoor unit leaves them at zero. Three
+sensors, *Estimated COP* over the day, the lifetime and as one reading, give a
+figure of the integration's own, on the best ground the installation offers.
+Where the display shows delivered heat and the inverter's power, it is the
+quotient of the two, added up over time. Where there is no delivered heat, as
+without a flow meter, the heat is worked out from the refrigerant circuit: half
+of the Carnot coefficient of performance between the evaporating and the
+condensing temperature, which is what a CTC heat pump with a flow meter was
+measured to give. And where there is no inverter either, a compressor of fixed
+speed as in an EcoAir 420, the same share of Carnot is worked out from the
+circuit's two pressures over Modbus at every poll while the compressor runs,
+and added up by time. A pressure is a temperature only once the refrigerant is
+known, and no register says which a heat pump holds: the integration reads it
+off the display's own rows *Förångning °C/bar* and *Kondensering °C/bar*, a
+temperature beside the pressure it was worked out from, at the first harvest
+with the compressor running. On an EcoAir 720M, which measures both heat and
+electricity, the pressures gave 2.62 against a measured 2.54 over 42 hours of
+running. On a heat pump that measures neither the figure is rough, a
+coefficient and no kilowatt hours, and the attributes *method* and
+*uncertainty* say so.
+
 **The share of auxiliary heat, *Auxiliary heat share* (*Spetsvärmeandel*), over
 the same spans but the first year.** How much of the electricity went to the immersion heater: its
 counter, Modbus register 62191, against the sum of it and the compressor's
@@ -578,7 +600,8 @@ it is never out of date. Each heat pump gets four tabs.
   says about itself.
   The day's coefficient of performance is the pump's own figure where its
   energy counters give one, and the integration's estimate in its place where
-  they do not, never both.
+  they do not, never both: in the chart of the day, in the month of days and
+  among the overview's key figures.
   Both charts of the coefficient of performance, and the energy per day,
   draw the outdoor temperature beside them on an axis of its own, °C on the
   right, since on an air to water heat pump the coefficient follows it, and

@@ -104,10 +104,14 @@ from .cop import (
 )
 from .cop_estimate import (
     carnot_pair,
+    circuit_pairs,
     estimate_for,
     find_inverter_power,
+    find_refrigerant_pairs,
     find_refrigerant_rows,
+    pressure_pair,
     uses_carnot,
+    uses_pressure,
 )
 from .debug_report import (
     async_setup_debug_report,
@@ -138,6 +142,7 @@ from .keys import (
 )
 from .modbus_api import CtcModbusClient, hold_library_quiet
 from .modbus_probe import BUSY, CLOSED, async_classify_cached
+from .refrigerant import CURVES as REFRIGERANT_CURVES, identify as identify_refrigerant
 from .seen import (
     STORAGE_MINOR_VERSION as SEEN_MINOR_VERSION,
     STORAGE_VERSION as SEEN_STORAGE_VERSION,
@@ -158,6 +163,11 @@ _LOGGER = logging.getLogger(__name__)
 #: How often the two lifetime counters are written down. Only one sample a day
 #: is kept, so this is about not missing a day rather than about resolution.
 COP_SAMPLE_INTERVAL = timedelta(hours=6)
+
+#: How often the sums of the circuit's pressures are written down. They are
+#: added to at every Modbus poll, and a write at every poll would wear the disk
+#: for sums that lose at most this much by a power cut.
+PRESSURE_SAVE_SECONDS = 600
 
 #: Set up from config entries alone. async_setup exists for the actions and
 #: the section card's websocket command, and hassfest asks an integration that
@@ -1063,7 +1073,7 @@ def _stats_extra_for(hass: HomeAssistant, entry: CtcConfigEntry) -> dict[str, An
         # figure, and whether it comes from the refrigerant circuit.
         cop_estimate_day=estimate_for(runtime, "day").value,
         cop_estimate_lifetime=estimate_for(runtime, "lifetime").value,
-        cop_estimate_carnot=uses_carnot(runtime),
+        cop_estimate_carnot=uses_carnot(runtime) or uses_pressure(runtime),
         **menu,
         **cop_for_report(runtime),
     )
@@ -1219,6 +1229,13 @@ class CtcRuntime:
     #: condensing temperature rows it rests on. See cop_estimate.py.
     carnot_estimate: EstimateIntegrator | None = None
     refrigerant_rows: tuple[Any, Any] | None = None
+    #: The same share of Carnot from the circuit's two Modbus pressures, added
+    #: up by time, for the heat pumps that give no electricity to weigh by; the
+    #: display's pairs of temperature and pressure, which say which refrigerant
+    #: the pressures are to be read by, and the refrigerant once they have.
+    pressure_estimate: EstimateIntegrator | None = None
+    refrigerant_pairs: tuple[tuple[Any, Any], tuple[Any, Any]] | None = None
+    refrigerant: str | None = None
     #: Candidate rows for the unit's powered-on hours; the largest is used.
     operating_hours: Any | None = None
     #: What this installation has ever given a value other than zero.
@@ -1565,6 +1582,65 @@ async def async_setup_entry(hass: HomeAssistant, entry: CtcConfigEntry) -> bool:
 
             _carnot()
             entry.async_on_unload(web.async_add_listener(_carnot))
+        # The same share of Carnot from the circuit's two pressures, which the
+        # controller hands over at every Modbus poll, added up by time: for the
+        # heat pumps with nothing to weigh by, a compressor of fixed speed whose
+        # inverter row stands at zero (cop_estimate.uses_pressure). The display
+        # says which refrigerant the pressures are to be read by, in the pairs
+        # of one harvest with the compressor running, and what it said is kept
+        # with the sums, so a restart with the heat pump at rest still knows.
+        runtime.refrigerant_pairs = find_refrigerant_pairs(pages)
+        pressure = EstimateIntegrator(
+            Store(
+                hass, INTEGRATE_STORAGE_VERSION,
+                f"{DOMAIN}_{entry.entry_id}_cop_estimate_pressure",
+            ),
+            zone=dt_util.get_default_time_zone(),
+        )
+        await pressure.async_load()
+        runtime.pressure_estimate = pressure
+        kept = pressure.extra.get("refrigerant")
+        runtime.refrigerant = kept if kept in REFRIGERANT_CURVES else None
+        if runtime.refrigerant_pairs is not None:
+            pairs = runtime.refrigerant_pairs
+
+            def _refrigerant() -> None:
+                found = identify_refrigerant(circuit_pairs(web.data, pairs))
+                if found is None or found == runtime.refrigerant:
+                    return
+                _LOGGER.info(
+                    "The display's pairs of temperature and pressure lie on the line of "
+                    "%s, which the circuit's pressures are read by from now on%s",
+                    found,
+                    f" (it was {runtime.refrigerant})" if runtime.refrigerant else "",
+                )
+                runtime.refrigerant = found
+                pressure.extra["refrigerant"] = found
+                pressure.save_now()
+
+            _refrigerant()
+            entry.async_on_unload(web.async_add_listener(_refrigerant))
+        pressure_saved = [dt_util.utcnow()]
+
+        def _pressure() -> None:
+            # Every poll is noted, so the sums stand ready the day they are
+            # the ones shown; a round that failed is no reading.
+            if not modbus.last_update_success or runtime.refrigerant is None:
+                return
+            pair = pressure_pair(
+                modbus.data, runtime.refrigerant,
+                running=watch.running, defrosting=bool(watch.defrosting),
+            )
+            now = dt_util.utcnow()
+            if pair is None or not pressure.note(now, *pair):
+                return
+            if (now - pressure_saved[0]).total_seconds() >= PRESSURE_SAVE_SECONDS:
+                pressure_saved[0] = now
+                pressure.save_now()
+
+        _pressure()
+        entry.async_on_unload(modbus.async_add_listener(_pressure))
+        entry.async_on_unload(pressure.save_now)
         runtime.starts_per_day = find_starts_per_day(pages)
         if runtime.energy_out is not None and runtime.energy_in is None:
             # The older display software, as on an i360, counts delivered heat
@@ -1868,5 +1944,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: CtcConfigEntry) -> None
     ).async_remove()
     await Store(
         hass, INTEGRATE_STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_cop_estimate_carnot"
+    ).async_remove()
+    await Store(
+        hass, INTEGRATE_STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_cop_estimate_pressure"
     ).async_remove()
     await Store(hass, ALARM_STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_alarms").async_remove()

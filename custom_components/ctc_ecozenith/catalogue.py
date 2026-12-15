@@ -26,6 +26,7 @@ from .const import (
     SENTINELS,
     SlowPage,
     SlowValue,
+    is_power_marker,
 )
 from .keys import row_key, union_by_page
 from .web_api import CtcWebClient, CtcWebError, Widget
@@ -223,7 +224,7 @@ def numeric_value(value: SlowValue, raw: list[Any]) -> float | None:
             return None
         return float(hours * 60 + minutes)
     item = _raw_number(raw, value.var_indices[0])
-    if item is None:
+    if item is None or is_power_marker(item, value.unit, value.scale):
         return None
     return round(item * value.scale, 3)
 

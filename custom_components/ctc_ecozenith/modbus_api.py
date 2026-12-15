@@ -41,7 +41,13 @@ import logging
 import time
 from typing import Any
 
-from .const import CONTROL_ADDRESSES, SENTINELS, ModbusSensor, enum_label
+from .const import (
+    CONTROL_ADDRESSES,
+    SENTINELS,
+    ModbusSensor,
+    enum_label,
+    is_power_marker,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -313,7 +319,7 @@ def decode_reading(description: ModbusSensor, raw: Mapping[int, int]) -> Reading
             return Reading(None)
         return Reading(round(combined * description.scale, 3))
     value = decode_signed(first) if description.signed else first
-    if is_sentinel(value):
+    if is_sentinel(value) or is_power_marker(value, description.unit, description.scale):
         return Reading(None)
     if description.enum is not None:
         label, unknown = enum_label(description.enum, value)

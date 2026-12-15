@@ -48,6 +48,7 @@ from .cop import (
     YEAR_MAX_DAYS,
 )
 from .cop_estimate import (
+    AT_REST,
     ESTIMATE_MAX,
     ESTIMATE_MIN,
     FIRST_READ,
@@ -57,6 +58,8 @@ from .cop_estimate import (
     NO_HEAT,
     NO_HEAT_ROW,
     NO_INVERTER_ROW,
+    NO_REFRIGERANT,
+    NOT_RUN,
     SILENT,
 )
 from .integrate import MAX_GAP
@@ -203,6 +206,11 @@ _ESTIMATE_WHAT = Text(
     "räknas värmen i stället fram ur köldmediekretsen: Carnots värmefaktor ur raderna Förångning "
     "och Kondensering, gånger den andel av den som en annan CTC-pump med flödesmätare uppmättes "
     "ge, gånger elen ur Inverter Motoreffekt (kW). Under avfrostning räknas elen men ingen värme. "
+    "En värmepump utan inverter, med kompressor på fast varvtal, ger ingen el att väga med. Där "
+    "räknas samma andel av Carnot fram ur köldmediekretsens två tryck över Modbus, vid varje "
+    "avläsning medan kompressorn går, och summeras över tiden i stället för över energin. "
+    "Köldmediet, som avgör vilken temperatur ett tryck står för, läses av displayens egna par "
+    "av temperatur och tryck. "
     "Uppskattningen är grov men vetenskapligt grundad: den bygger på uppmätta effekter och "
     "temperaturer integrerade över tid, och på kylprocessens fysik.",
     "An estimate, not a counter: delivered heat divided by electricity, where both are integrated "
@@ -214,7 +222,12 @@ _ESTIMATE_WHAT = Text(
     "worked out from the refrigerant circuit instead: the Carnot coefficient of performance from "
     "the rows Förångning and Kondensering, times the share of it another CTC heat pump with a "
     "flow meter was measured to give, times the electricity from Inverter Motoreffekt (kW). "
-    "During a defrost the electricity counts and no heat does. The estimate is rough but "
+    "During a defrost the electricity counts and no heat does. A heat pump without an inverter, "
+    "with a compressor of fixed speed, gives no electricity to weigh by. There the same share of "
+    "Carnot is worked out from the refrigerant circuit's two pressures over Modbus, at every "
+    "poll while the compressor runs, and added up by time instead of by energy. The refrigerant, "
+    "which decides what temperature a pressure stands for, is read off the display's own pairs "
+    "of temperature and pressure. The estimate is rough but "
     "scientifically grounded: it rests on measured powers and temperatures integrated over time, "
     "and on the physics of the refrigeration cycle.",
 )
@@ -478,13 +491,14 @@ MODBUS: dict[str, Text] = {
         "The year of the controller's software version.",
     ),
     "hp1_power": Text(
-        "Dokumenterad som tillförd effekt per värmepump, men visar 65,5 kW på en i550 Pro med "
-        "stillastående kompressor, så talet är inte bekräftat på en pump i drift. Displayens "
-        "rad Tillförd effekt visar samma storhet ur pumpens egen beräkning.",
-        "Documented as supplied power per heat pump, but shows 65.5 kW on an i550 Pro with the "
-        "compressor standing still, so the figure is not confirmed on a heat pump in operation. "
-        "The display's row Tillförd effekt shows the same quantity from the heat pump's own "
-        "calculation.",
+        "Tillförd effekt per värmepump enligt CTC:s registerlista. Displayens rad Tillförd effekt "
+        "visar samma storhet. En värmepump utan egen effektmätning, som en EcoAir 420, svarar "
+        "65,5 kW, vilket är styrenhetens markör för att värdet saknas (65 535 W). Det visas då "
+        "som inget värde.",
+        "Supplied power per heat pump according to CTC's register list. The display's row "
+        "Tillförd effekt shows the same quantity. A heat pump that does not measure its own "
+        "power, as an EcoAir 420, answers 65.5 kW, which is the controller's marker for no "
+        "value (65,535 W). It is then shown as no value.",
     ),
     "compressor_kwh": Text(
         "El som kompressorn har förbrukat sedan start. Samma räknare som Tillförd energi totalt i "
@@ -1036,6 +1050,20 @@ ESTIMATE_REASONS: dict[str, Text] = {
     IMPLAUSIBLE: Text(
         "orimligt värde",
         "implausible value",
+    ),
+    NO_REFRIGERANT: Text(
+        "köldmediet är inte avläst ännu: det läses av displayens rader Förångning och "
+        "Kondensering vid en skörd medan kompressorn går",
+        "the refrigerant has not been read yet: it is read off the display's rows Förångning "
+        "and Kondensering at a harvest while the compressor runs",
+    ),
+    AT_REST: Text(
+        "kompressorn står stilla",
+        "the compressor stands still",
+    ),
+    NOT_RUN: Text(
+        "kompressorn har inte gått under den mätta tiden",
+        "the compressor has not run in the measured time",
     ),
 }
 

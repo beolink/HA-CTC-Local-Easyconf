@@ -204,6 +204,21 @@ PERIOD_MARKERS: Final = ("/", "24", "30")
 # sensor as a real reading.
 SENTINELS: Final = frozenset({9999, -9999, 10000, -10000, 32767, -32768, 4294967295})
 
+#: A power that reads exactly this many tenths of a kilowatt is no power: the
+#: controller holds 65 535 W, sixteen bits all set, where it has no value, and
+#: hands it on as 65.5 kW, on Modbus 62331 and on the display's rows alike. An
+#: EcoAir 420, which has no inverter to measure with, reads it as its supplied
+#: power whenever the compressor runs. No heat pump these controllers drive
+#: draws 65 kW.
+POWER_MARKER: Final = 655
+POWER_MARKER_KW: Final = 65.5
+
+
+def is_power_marker(raw: Any, unit: str | None, scale: float) -> bool:
+    """Whether a raw reading in tenths of a kilowatt is CTC's marker for no value."""
+    return unit == "kW" and raw == POWER_MARKER and abs(scale - 0.1) < 1e-9
+
+
 # The display's web server drops connections above roughly five in flight.
 WEB_MAX_CONCURRENCY: Final = 3
 #: How often to try again while the display is not answering, and how many
@@ -463,11 +478,12 @@ MODBUS_SENSORS: Final[tuple[ModbusSensor, ...]] = (
     # with the device's diagnostics like the display's own version rows.
     ModbusSensor("control_sw", 62244, "Programversion styrenhet", 1, None, None, None, icon="mdi:chip", diagnostic=True),
     ModbusSensor("control_sw_year", 62245, "Programversion styrenhet, år", 1, None, None, None, icon="mdi:chip", diagnostic=True),
-    # 62331 is documented as supplied power per heat pump. On an i550 Pro it
-    # reads 65.5 with the compressor stopped, which cannot be kilowatts, so the
-    # explanation says the value is unconfirmed. The register number is the
-    # source row's to show, as for every other Modbus row, not the name's: the
-    # unique_id is built from the key, so the name is free to change.
+    # 62331 is documented as supplied power per heat pump. On an i550 Pro with
+    # an EcoAir 420 it reads 65.5, which is 65 535 W, the controller's marker
+    # for no value (POWER_MARKER), and is given as no reading. The register
+    # number is the source row's to show, as for every other Modbus row, not
+    # the name's: the unique_id is built from the key, so the name is free to
+    # change.
     ModbusSensor("hp1_power", 62331, "Tillförd effekt värmepump", 0.1, "kW", _P),
     ModbusSensor("compressor_kwh", 62341, "Kompressorenergi", 1, "kWh", _E, "total_increasing", count=2),
 )

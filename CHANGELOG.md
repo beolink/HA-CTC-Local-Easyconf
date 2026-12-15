@@ -3,6 +3,43 @@
 The notes of a release are its tag's message, as the README says under
 Releases. This file collects what is on its way into the next release.
 
+## 26.12.1 (2026-12-15)
+
+### Added
+
+- **A coefficient of performance for heat pumps with a compressor of fixed
+  speed**, as an EcoAir 420, which had none: no counters, no delivered heat
+  without a flow meter, and no inverter whose power the estimate could weigh
+  by, so the three *Estimated COP* sensors read "no electricity in the
+  basis". They are now worked out from the refrigerant circuit's two
+  pressures, Modbus 62067 and 62077, at every poll while the compressor
+  runs: half of the Carnot coefficient of performance between the two
+  temperatures the pressures stand for, added up by time, with a defrost
+  counting its time and no heat. Which temperature a pressure stands for
+  depends on the refrigerant, which no register names. The integration reads
+  it off the display's own pairs, *Förångning °C/bar* and *Kondensering
+  °C/bar*, at the first harvest with the compressor running, and keeps it:
+  R407C in an EcoAir 420, propane in an EcoAir 720M. Until then the
+  attribute *reason* says the refrigerant has not been read yet. On an
+  EcoAir 720M, which measures both heat and electricity, the method read
+  2.62 against a measured 2.54 over 42 hours of running at -3 °C. The
+  attributes say *method*, *refrigerant* and an *uncertainty* of ±20 %, and
+  the figure is a coefficient only: without a meter there are no kilowatt
+  hours. A heat pump with an inverter keeps the figure weighed by energy.
+- On the CTC page the estimate stands in wherever a pump reports no figure of
+  its own: in *COP per day* over the month and among the overview's key
+  figures, as it already did in *COP over the last day*.
+
+### Fixed
+
+- **A supplied power of 65.5 kW is no power.** The controller holds 65 535 W
+  where it has no value, and hands it on as 65.5 kW on Modbus 62331 and on
+  the display's row *Tillförd effekt*; an EcoAir 420 reads it whenever the
+  compressor runs. Both now read as no value. The integration's own sums of
+  the display's two powers had taken the marker at its word, 950 kWh in
+  fifteen hours on one installation: sums whose last reading was the marker
+  start again from zero.
+
 ## 26.12.0 (2026-12-09)
 
 ### Changed

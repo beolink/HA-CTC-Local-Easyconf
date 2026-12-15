@@ -35,6 +35,19 @@ speed, and a constant held the energy to a few per cent on data it was not fitte
 to; on another model it is rougher, which the sensors say. A defrost runs the
 circuit backwards, so a reading taken during one counts its electricity and no heat.
 
+Where there is no electricity to weigh by either, the figure is worked out from the
+circuit's two pressures alone. A heat pump with a compressor of fixed speed, as an
+EcoAir 420, has no inverter: "Inverter Motoreffekt" stands at zero whatever it does,
+and its "Tillförd effekt" reads CTC's marker for no value. The share of Carnot is a
+quotient and needs no power to be one, so each Modbus poll with the compressor
+running gives a figure from the two pressures, read as temperatures on the
+refrigerant's own line (refrigerant.py), and the sums add the polls up by time
+instead of by energy: a compressor of fixed speed draws much the same power
+throughout a run, so an hour counts as an hour. A defrost counts its time and no
+heat, as above. On an EcoAir 720M the method read 2.62 against a measured 2.54
+over 42 hours of running at -3 °C; on an EcoAir 420 nothing measures the heat, and
+the figure is as rough as the attribute says.
+
 Nothing here writes to the heat pump, and no figure here replaces a counter-based
 one: each lives on a sensor of its own.
 """
@@ -48,6 +61,7 @@ from typing import Any
 from .const import PERIOD_MARKERS
 from .cop import row_read_at
 from .integrate import Sums
+from .refrigerant import dew_temperature
 
 #: The inverter's power row, matched on the label the panel printed.
 INVERTER_LABEL = "inverter motoreffekt"
@@ -68,9 +82,18 @@ METHOD_CARNOT = "Carnot ur köldmediekretsen, approximation"
 #: on another model and another refrigerant it is rougher than that.
 CARNOT_UNCERTAINTY = "±20 %"
 
-#: Where the figure comes from: the display's delivered heat, or the circuit.
+#: What it says where the circuit's two pressures are all there is to go by.
+METHOD_PRESSURE = "Carnot ur köldmediekretsens tryck, tidsviktad, approximation"
+
+#: Where the figure comes from: the display's delivered heat, the circuit's
+#: temperatures weighed by the inverter's power, or its pressures weighed by time.
 BASIS_MEASURED = "measured"
 BASIS_CARNOT = "carnot"
+BASIS_PRESSURE = "carnot_pressure"
+
+#: The circuit's two pressures, Modbus 62077 and 62067.
+LOW_PRESSURE_KEY = "hp1_low_pressure"
+HIGH_PRESSURE_KEY = "hp1_high_pressure"
 
 #: The refrigerant circuit's rows on the heat pump page. Each is printed as a pair,
 #: "Förångning °C/bar 1" and "... 2", and the first of them is the temperature.
@@ -107,6 +130,13 @@ NO_HEAT = "no_heat"
 #: Heat with no electricity, or electricity with no heat, is no quotient to show.
 NO_ELECTRICITY = "no_electricity"
 IMPLAUSIBLE = "implausible"
+#: The pressures are there but not what they stand for: which refrigerant the
+#: heat pump holds is read off the display's own pairs with the compressor running.
+NO_REFRIGERANT = "refrigerant_unknown"
+#: By time, there is no electricity that can be missing: the compressor stands
+#: still now, or has not run in the measured time.
+AT_REST = "compressor_at_rest"
+NOT_RUN = "compressor_not_run"
 
 
 @dataclass(frozen=True)
@@ -151,13 +181,13 @@ def find_inverter_power(pages: list[Any]) -> Any | None:
     return None
 
 
-def _circuit_row(pages: list[Any], name: str) -> Any | None:
+def _circuit_row(pages: list[Any], name: str, ending: str = " 1") -> Any | None:
     for page in pages:
         for value in page.values:
             # No period check here: the label's own "°C/bar" carries the slash
             # a period row is told by, and no history row reads like these.
             label = (getattr(value, "label", None) or "").strip().casefold()
-            if label.startswith(name) and "°c" in label and label.endswith(" 1"):
+            if label.startswith(name) and "°c" in label and label.endswith(ending):
                 return value
     return None
 
@@ -174,6 +204,64 @@ def find_refrigerant_rows(pages: list[Any]) -> tuple[Any, Any] | None:
     if evaporation is None or condensation is None:
         return None
     return evaporation, condensation
+
+
+def find_refrigerant_pairs(pages: list[Any]) -> tuple[tuple[Any, Any], tuple[Any, Any]] | None:
+    """Each side's temperature row with its pressure row, evaporation first, or None.
+
+    The rows ending in 1 and 2 of "Förångning °C/bar" and "Kondensering °C/bar":
+    the temperature and the pressure the display worked it out from, which
+    together say which refrigerant the heat pump holds (refrigerant.identify).
+    """
+    found = []
+    for name in (EVAPORATION_LABEL, CONDENSATION_LABEL):
+        temperature = _circuit_row(pages, name)
+        pressure = _circuit_row(pages, name, " 2")
+        if temperature is None or pressure is None:
+            return None
+        found.append((temperature, pressure))
+    return found[0], found[1]
+
+
+def circuit_pairs(data: dict[str, Any] | None, rows: Any) -> list[tuple[Any, Any]]:
+    """The (temperature, pressure) the display shows for each side, for refrigerant.identify."""
+    values = data or {}
+    return [
+        (values.get(temperature.key), values.get(pressure.key))
+        for temperature, pressure in rows or ()
+    ]
+
+
+def pressure_pair(
+    data: dict[str, Any] | None,
+    refrigerant: str | None,
+    *,
+    running: bool | None,
+    defrosting: bool = False,
+) -> tuple[float, float] | None:
+    """One poll's share of Carnot and the time it counts for, from the two pressures.
+
+    The same pair :func:`carnot_pair` gives, with the electricity as 1 for a
+    compressor at work, so that the sums of the two are the hours it ran and
+    those hours weighed by the figure of each. None where it is not known
+    whether the compressor runs, or with it running where a pressure is no
+    number. A compressor at rest gives nothing and uses nothing; a defrost,
+    and two pressures too close for a circuit at work, count their time and
+    no heat.
+    """
+    if running is None:
+        return None
+    if defrosting:
+        return 0.0, 1.0
+    if not running:
+        return 0.0, 0.0
+    values = data or {}
+    evaporating = dew_temperature(refrigerant, values.get(LOW_PRESSURE_KEY))
+    condensing = dew_temperature(refrigerant, values.get(HIGH_PRESSURE_KEY))
+    if evaporating is None or condensing is None:
+        return None
+    heat = carnot_heat(evaporating, condensing, 1.0)
+    return (0.0 if heat is None else heat), 1.0
 
 
 def carnot_heat(evaporating: float, condensing: float, electric: float) -> float | None:
@@ -308,6 +396,46 @@ def uses_carnot(runtime: Any) -> bool:
     return measured is None or measured.lifetime().heat == 0
 
 
+def uses_pressure(runtime: Any) -> bool:
+    """Whether the figure is worked out from the circuit's pressures by time.
+
+    Only where the display shows the circuit's pairs of temperature and
+    pressure, without which the refrigerant cannot be known, and nothing has
+    ever given any electricity to weigh by: the inverter's row is not on the
+    harvested pages, or has never read anything but zero. A heat pump with an
+    inverter shows its power at the first harvest it runs in, and keeps the
+    figure weighed by energy from then on; one whose pairs are not harvested
+    keeps the reasons it had, which name the rows that are missing.
+    """
+    if getattr(runtime, "pressure_estimate", None) is None:
+        return False
+    if getattr(runtime, "refrigerant_pairs", None) is None:
+        return False
+    inverter = getattr(runtime, "inverter_power", None)
+    return inverter is None or not _ever_powered(runtime, inverter.key)
+
+
+def _ever_powered(runtime: Any, key: str) -> bool:
+    """Whether the row ``key`` has ever read a power: now, in the sums, or in what is kept.
+
+    Three places, since none of them alone is there from the first moment: the
+    installation's record of what has been other than zero (seen.py) comes back
+    with a restart, the sums hold what was integrated, and the harvest in hand
+    is the only one a new installation has.
+    """
+    seen = getattr(runtime, "seen", None)
+    if seen is not None and key in getattr(seen, "keys", ()):
+        return True
+    now = _power((getattr(getattr(runtime, "web", None), "data", None) or {}).get(key))
+    if now is not None and now > 0:
+        return True
+    for name in ("heat_estimate", "carnot_estimate"):
+        sums = getattr(runtime, name, None)
+        if sums is not None and sums.lifetime().electric > 0:
+            return True
+    return False
+
+
 def estimate_for(runtime: Any, span: str, when: datetime | None = None) -> Estimate:
     """What the sensor for ``span`` shows, read off the runtime the integration keeps.
 
@@ -315,6 +443,8 @@ def estimate_for(runtime: Any, span: str, when: datetime | None = None) -> Estim
     inverter row read at different moments are two readings, and no quotient is
     taken across them.
     """
+    if uses_pressure(runtime):
+        return _pressure_estimate_for(runtime, span, when)
     if uses_carnot(runtime):
         return _carnot_estimate_for(runtime, span, when)
     integrator = getattr(runtime, "heat_estimate", None)
@@ -363,22 +493,56 @@ def _carnot_estimate_for(runtime: Any, span: str, when: datetime | None) -> Esti
     return replace(result, read_at=read_at) if span == "now" else result
 
 
+def _pressure_estimate_for(runtime: Any, span: str, when: datetime | None) -> Estimate:
+    """As estimate_for, from the circuit's two pressures, added up by time."""
+    integrator = runtime.pressure_estimate
+    refrigerant = getattr(runtime, "refrigerant", None)
+    if refrigerant is None:
+        return Estimate(None, NO_REFRIGERANT, basis=BASIS_PRESSURE)
+    now = when or datetime.now(UTC)
+    life = integrator.lifetime()
+    today = integrator.today(integrator.local_day(now))
+    watch = getattr(runtime, "transitions", None)
+    modbus = getattr(runtime, "modbus", None)
+    pair = None
+    if modbus is not None and getattr(modbus, "last_update_success", False):
+        pair = pressure_pair(
+            modbus.data, refrigerant,
+            running=getattr(watch, "running", None), defrosting=_defrosting(runtime),
+        )
+    result = estimate(span, life, today, pair, basis=BASIS_PRESSURE)
+    if result.reason == NO_ELECTRICITY:
+        # The sums are of time here: what is missing is a compressor at work.
+        result = replace(result, reason=AT_REST if span == "now" else NOT_RUN)
+    return result
+
+
 def estimate_section(runtime: Any, when: datetime | None = None) -> dict[str, Any]:
     """The estimate's sums and their hours, for the diagnostics and the debug report.
 
     Numbers and whether the rows were found, and nothing the owner typed. The
-    refrigerant circuit's sums sit under ``carnot``, and ``basis`` says which of
-    the two the sensors show.
+    refrigerant circuit's sums sit under ``carnot`` and ``pressure``, and
+    ``basis`` says which of the three the sensors show.
     """
     integrator = getattr(runtime, "heat_estimate", None)
     section: dict[str, Any] = {
         "heat_row_found": getattr(runtime, "power_out", None) is not None,
         "inverter_row_found": getattr(runtime, "inverter_power", None) is not None,
         "refrigerant_rows_found": getattr(runtime, "refrigerant_rows", None) is not None,
-        "basis": BASIS_CARNOT if uses_carnot(runtime) else BASIS_MEASURED,
+        "refrigerant": getattr(runtime, "refrigerant", None),
+        "basis": (
+            BASIS_PRESSURE if uses_pressure(runtime)
+            else BASIS_CARNOT if uses_carnot(runtime) else BASIS_MEASURED
+        ),
     }
     now = when or datetime.now(UTC)
-    for name, sums_of in (("", integrator), ("carnot", getattr(runtime, "carnot_estimate", None))):
+    # The pressures' sums are of time: their "electric" is the hours the
+    # compressor ran and their "heat" those hours weighed by each poll's figure.
+    for name, sums_of in (
+        ("", integrator),
+        ("carnot", getattr(runtime, "carnot_estimate", None)),
+        ("pressure", getattr(runtime, "pressure_estimate", None)),
+    ):
         target = section if not name else section.setdefault(name, {})
         if sums_of is None:
             target["lifetime"] = None

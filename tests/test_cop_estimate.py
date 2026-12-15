@@ -445,6 +445,7 @@ def test_the_sums_as_the_diagnostics_hold_them(estimate_mod, integrate):
         "heat_row_found": False, "inverter_row_found": False, "lifetime": None, "today": None,
         "refrigerant_rows_found": False, "basis": "measured",
         "carnot": {"lifetime": None, "today": None},
+        "refrigerant": None, "pressure": {"lifetime": None, "today": None},
     }
 
 
@@ -504,6 +505,8 @@ def test_each_reason_has_its_words_in_both_languages(explanations, estimate_mod)
         estimate_mod.NO_HEAT_ROW, estimate_mod.NO_INVERTER_ROW, estimate_mod.SILENT,
         estimate_mod.FIRST_READ, estimate_mod.NO_DAY_READINGS, estimate_mod.NO_HEAT,
         estimate_mod.NO_ELECTRICITY, estimate_mod.IMPLAUSIBLE,
+        # The figure from the circuit's pressures (tests/test_cop_pressure.py).
+        estimate_mod.NO_REFRIGERANT, estimate_mod.AT_REST, estimate_mod.NOT_RUN,
     }
     assert set(explanations.ESTIMATE_REASONS) == keys
     for key, text in explanations.ESTIMATE_REASONS.items():
