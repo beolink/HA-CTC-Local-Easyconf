@@ -429,6 +429,18 @@ NO_RATED = "no_rated_power"
 NO_CIRCUIT = "refrigerant_unknown"
 
 
+#: What the attribute method says the electricity rests on. Swedish, as the
+#: other methods are (cop_estimate.METHOD): the attribute skäl has its English
+#: twin, a method is one of a handful of fixed phrases.
+METHOD_METER = "elmätare på värmepumpen"
+METHOD_LEARNT = "inlärd av husets elmätare vid start och stopp"
+METHOD_TYPED = "angiven märkeffekt"
+METHOD_DATASHEET = "CTC:s datablad för modellen"
+METHOD_UNTIL_LEARNT = f", tills husets elmätare har gett {MIN_STEPS} steg"
+METHOD_LEARNING = f"husets elmätare, färre än {MIN_STEPS} steg ännu"
+METHOD_NOTHING = "ingen märkeffekt och inget datablad"
+
+
 @dataclass(frozen=True)
 class Powers:
     """What the heat pump draws and gives now, in kilowatts, or why either is not known."""
@@ -456,6 +468,28 @@ class EnergyEstimate:
         self.watch = StepWatch()
         self._meter: tuple[datetime, float] | None = None
         self.now = Powers(None, None)
+
+    @property
+    def method(self) -> str:
+        """What the electricity rests on right now, in the words of the attribute method.
+
+        The source the owner picked says where it is meant to come from; with
+        the house's meter it comes from there only once three steps have been
+        learnt, and until then from what was typed or from the data sheet,
+        which is what the attribute then says (26.12.2 said "learnt" from the
+        first moment).
+        """
+        if self.source == SOURCE_METER:
+            return METHOD_METER
+        if self.source not in (SOURCE_HOUSE, SOURCE_RATED):
+            return ""
+        basis = self.model.basis
+        if basis == "learnt":
+            return METHOD_LEARNT
+        resting = {"typed": METHOD_TYPED, "datasheet": METHOD_DATASHEET}.get(basis)
+        if self.source == SOURCE_RATED:
+            return resting or METHOD_NOTHING
+        return METHOD_LEARNING if resting is None else f"{resting}{METHOD_UNTIL_LEARNT}"
 
     def meter(self, at: datetime, kw: float | None) -> None:
         """One reading of the meter the owner pointed out, in kilowatts."""

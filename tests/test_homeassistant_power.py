@@ -187,6 +187,7 @@ async def test_the_houses_meter_teaches_the_power_at_each_start_and_stop(
     assert learning.state == "unknown"
     assert "still learning" in learning.attributes["reason"]
     assert learning.attributes["steps"] == 0
+    assert learning.attributes["method"] == "husets elmätare, färre än 3 steg ännu"
 
     async def run_for(polls: int, on: bool) -> None:
         controller.registers[62017] = 3 if on else 1
@@ -239,6 +240,7 @@ async def test_nothing_typed_is_the_models_figure_from_ctcs_data_sheet(
     assert float(supplied.state) == pytest.approx(SHEET_KW, abs=0.01)
     assert 5.0 < SHEET_KW < 5.4
     assert entry.runtime_data.energy.model.basis == "datasheet"
+    assert supplied.attributes["method"] == "CTC:s datablad för modellen"
 
 
 async def test_the_form_takes_no_rated_power_for_a_model_in_the_register_only(

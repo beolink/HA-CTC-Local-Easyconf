@@ -436,6 +436,30 @@ def test_the_line_shows_what_it_rests_on_beside_the_data_sheet(pm):
     assert section["datasheet_power_at_reference_kw"] == 5.13
 
 
+def test_the_method_says_what_the_figure_rests_on_not_what_was_picked(pm):
+    """With the house's meter the power is learnt only after three steps: until then the
+    attribute names the data sheet or the typed figure it really comes from."""
+    def estimate(source, rated=None, datasheet=None):
+        sums = load("integrate").EstimateIntegrator(FakeStore(), zone=STOCKHOLM)
+        run(sums.async_load())
+        return pm.EnergyEstimate(source, sums, rated, datasheet)
+
+    assert estimate("meter").method == "elmätare på värmepumpen"
+    assert estimate("rated", rated=5.7).method == "angiven märkeffekt"
+    assert estimate("rated", datasheet=_sheet()).method == "CTC:s datablad för modellen"
+    assert estimate("rated").method == "ingen märkeffekt och inget datablad"
+    assert estimate("none").method == ""
+
+    house = estimate("house", datasheet=_sheet())
+    assert house.method == "CTC:s datablad för modellen, tills husets elmätare har gett 3 steg"
+    typed = estimate("house", rated=5.7, datasheet=_sheet())
+    assert typed.method == "angiven märkeffekt, tills husets elmätare har gett 3 steg"
+    assert estimate("house").method == "husets elmätare, färre än 3 steg ännu"
+    for i in range(3):
+        house.model.add(_step(pm, 5.7, 55.0, i))
+    assert house.method == "inlärd av husets elmätare vid start och stopp"
+
+
 def test_the_houses_meter_has_a_figure_from_the_first_poll_with_a_data_sheet(pm):
     sums = load("integrate").EstimateIntegrator(FakeStore(), zone=STOCKHOLM)
     run(sums.async_load())

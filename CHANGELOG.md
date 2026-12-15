@@ -3,6 +3,17 @@
 The notes of a release are its tag's message, as the README says under
 Releases. This file collects what is on its way into the next release.
 
+## Unreleased
+
+### Fixed
+
+- The attribute *method* of the estimated power and energy says what the
+  figure rests on, where it said what was picked: with the house's meter it
+  read "learnt from the house's meter" from the first moment, while the
+  figure still came from the model's data sheet or a typed rated power. It
+  now names the data sheet or the typed figure until three steps have been
+  learnt.
+
 ## 26.12.3 (2026-12-15)
 
 ### Changed

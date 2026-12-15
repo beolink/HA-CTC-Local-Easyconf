@@ -1036,14 +1036,9 @@ ENERGY_ESTIMATES = (
     ("est_energy_in", "Uppskattad tillförd energi", "electric", True),
     ("est_energy_out", "Uppskattad avgiven värmeenergi", "heat", True),
 )
-#: How far the estimated heat can be off: the electricity times a coefficient
-#: of performance that is itself an estimate (cop_estimate.CARNOT_UNCERTAINTY).
-ENERGY_METHODS = {
-    "meter": "elmätare på värmepumpen",
-    "house": "inlärd av husets elmätare vid start och stopp",
-    "rated": "angiven märkeffekt",
-}
-#: Where the owner has picked no source and the inverter gives the electricity.
+#: What the attribute method says where the owner has picked no source and the
+#: inverter gives the electricity; with a source picked it is the estimate's
+#: own word for what the figure rests on (power_model.EnergyEstimate.method).
 ENERGY_METHOD_INVERTER = "inverterns motoreffekt"
 
 
@@ -1114,7 +1109,7 @@ class CtcEnergyEstimateSensor(CoordinatorEntity, SensorEntity):
             if self._side == "heat":
                 attributes["uncertainty"] = CARNOT_UNCERTAINTY
             return attributes
-        attributes = {"method": ENERGY_METHODS.get(energy.source, "")}
+        attributes = {"method": energy.method}
         if self._side == "heat":
             attributes["uncertainty"] = CARNOT_UNCERTAINTY
         if energy.source == SOURCE_HOUSE and self._side == "electric":
