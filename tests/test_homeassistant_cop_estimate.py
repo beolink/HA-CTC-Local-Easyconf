@@ -29,6 +29,7 @@ pytest.importorskip("pytest_homeassistant_custom_component")
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST
+from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -361,3 +362,37 @@ async def test_a_pump_that_reports_heat_keeps_the_measured_figure_beside_the_cir
         assert "uncertainty" not in state.attributes, span
     # The circuit's sums are kept all the same, for the diagnostics.
     assert entry.runtime_data.carnot_estimate.lifetime().hours == pytest.approx(0.5)
+
+
+async def test_a_pump_with_an_inverter_and_no_heat_gets_power_and_energy_unasked(
+    hass, hass_storage, stubs
+):
+    """A 600 series after its first harvests: the four sensors come with the next start."""
+    PANEL["heat"] = 0
+    entry = await _entry(hass, CARNOT_PAGES)
+    await _set_up(hass, entry)
+    registry_key = f"{DOMAIN}_{HOST}_est_energy_in"
+    # Before the inverter has shown a power there is nothing to tell it by.
+    assert er.async_get(hass).async_get_entity_id("sensor", DOMAIN, registry_key) is None
+    await _first_harvest(hass)
+    await _next_harvest(hass)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    await _next_harvest(hass)
+
+    electric = 2.0 / 0.95
+    heat = 0.5 * 311.15 / 36.0 * electric
+    supplied = hass.states.get(_entity_id(hass, "sensor", "est_power_in"))
+    assert float(supplied.state) == pytest.approx(electric, abs=0.01)
+    assert supplied.attributes["method"] == "inverterns motoreffekt"
+    given = hass.states.get(_entity_id(hass, "sensor", "est_power_out"))
+    assert float(given.state) == pytest.approx(heat, abs=0.01)
+    assert given.attributes["uncertainty"] == "±20 %"
+    # Three harvests half an hour apart: the sums came back with the reload
+    # and hold an hour of it.
+    energy = hass.states.get(_entity_id(hass, "sensor", "est_energy_in"))
+    assert float(energy.state) == pytest.approx(electric, abs=0.01)
+    assert energy.attributes["state_class"] == "total_increasing"
+    assert float(hass.states.get(_entity_id(hass, "sensor", "est_energy_out")).state) == (
+        pytest.approx(heat, abs=0.01)
+    )

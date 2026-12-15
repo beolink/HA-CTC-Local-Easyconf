@@ -686,6 +686,21 @@ async def _options_flow(hass: Any, report: Report, view: Any) -> None:
             fields = _check_step(view, "options", await new_flow(options).async_step_init())
             assert ("slow_pages" in fields) is bool(options), fields
             assert "find_page" in fields, fields
+            assert "power_setup" in fields, fields
+
+    # The source of the heat pump's electricity, with the entity selector and
+    # the select of the four sources through the real selectors, empty and
+    # with a meter already picked.
+    for label, options in (
+        ("nothing picked", filled),
+        ("the house's meter picked", {
+            **filled, const.CONF_POWER_SOURCE: "house",
+            const.CONF_POWER_ENTITY: "sensor.house_power", const.CONF_RATED_POWER: 5.7,
+        }),
+    ):
+        with report.step("flow", f"options: power, {label}"):
+            fields = _check_step(view, "options", await new_flow(options).async_step_power())
+            assert fields == ["power_source", "power_entity", "rated_power"], fields
 
     async def read_again(*_args: Any, **_kwargs: Any) -> Any:
         return _reading()

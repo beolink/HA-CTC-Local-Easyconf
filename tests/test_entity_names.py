@@ -208,6 +208,10 @@ def _keys_in_code(const, transitions) -> dict[str, set[str]]:
         "sensor": (
             {d.key for d in const.MODBUS_SENSORS + const.MODBUS_SETTINGS}
             | {d.key for d in load("delta_t").DELTA_T_SENSORS}
+            | {
+                row.elts[0].value
+                for row in _assigned(sensor, "ENERGY_ESTIMATES").elts
+            }
             | {row.elts[0].value for row in identity.elts}
             | {f"cop_{span}" for span in ast.literal_eval(spans)}
             | {f"aux_share_{span}" for span in load("cop").SHARE_SPANS}

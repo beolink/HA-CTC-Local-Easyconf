@@ -115,6 +115,24 @@ def test_a_clock_that_went_back_adds_nothing(integrate):
     assert sums.lifetime() == (0.0, 0.0, 0.0)
 
 
+def test_an_older_reading_come_in_after_a_newer_one_does_not_move_the_baseline(integrate):
+    """The display's stored harvest at a restart, older than what the sums were written at.
+
+    Taken as the baseline it had the next harvest count the half hour
+    between the two a second time.
+    """
+    sums = integrate.EstimateIntegrator(FakeStore())
+    sums.note(_at(0), 6.0, 2.0)
+    sums.note(_at(30), 6.0, 2.0)
+    assert sums.note(_at(0), 6.0, 2.0) is False
+    assert sums.note(_at(60), 6.0, 2.0) is True
+    assert sums.lifetime() == (6.0, 2.0, 1.0)
+    # A clock set back by more than the longest gap begins again from itself.
+    assert sums.note(_at(-200), 6.0, 2.0) is False
+    assert sums.note(_at(-170), 6.0, 2.0) is True
+    assert sums.lifetime() == (9.0, 3.0, 1.5)
+
+
 def test_a_reading_that_is_no_number_or_no_moment_is_no_reading(integrate):
     sums = integrate.EstimateIntegrator(FakeStore())
     sums.note(_at(0), 4.0, 1.0)
@@ -708,3 +726,47 @@ def test_the_estimate_texts_tell_of_the_refrigerant_circuit(explanations, key):
     assert "uncertainty" in swedish and "uncertainty" in english
     source_sv = explanations.source(key, lang="sv")
     assert "Förångning" in source_sv and "Kondensering" in source_sv
+
+
+# ------------------------------------------- the inverter's power, as power and energy
+
+
+def test_a_pump_with_an_inverter_and_no_heat_shows_its_power_and_energy_unasked(
+    estimate_mod, integrate
+):
+    """A 600 series: no delivered heat, the marker as its supplied power, a live inverter row."""
+    read = _local(20, 10)
+    readings = [(_local(20, 8) + timedelta(minutes=30 * i), MILD) for i in range(5)]
+    runtime = _carnot_runtime(estimate_mod, integrate, readings=readings, data=MILD, read=read)
+    runtime.energy = None
+    assert estimate_mod.shows_inverter_energy(runtime)
+    electric = 1.0 / 0.95
+    heat = 0.5 * (38.0 + 273.15) / 36.0 * electric
+    assert estimate_mod.inverter_powers(runtime) == (pytest.approx(heat), pytest.approx(electric))
+    # Two hours of harvests at that power.
+    assert estimate_mod.inverter_totals(runtime) == (
+        pytest.approx(2 * heat, abs=0.01), pytest.approx(2 * electric, abs=0.01),
+    )
+
+
+def test_not_where_the_owner_picked_a_source_the_heat_is_measured_or_nothing_was_drawn(
+    estimate_mod, integrate
+):
+    readings = [(_local(20, 8), MILD), (_local(20, 8, 30), MILD)]
+    picked = _carnot_runtime(estimate_mod, integrate, readings=readings)
+    picked.energy = object()
+    assert not estimate_mod.shows_inverter_energy(picked)
+    measured = _carnot_runtime(estimate_mod, integrate, readings=readings, measured_heat=3.0)
+    measured.energy = None
+    assert not estimate_mod.shows_inverter_energy(measured)
+    # An inverter row that has never read a power is the fixed speed compressor's.
+    idle = _carnot_runtime(estimate_mod, integrate, data={**MILD, "motor": 0.0})
+    idle.energy = None
+    assert not estimate_mod.shows_inverter_energy(idle)
+    assert estimate_mod.inverter_totals(idle) == (None, None)
+    # Rows of two harvests are no reading of now.
+    split = _carnot_runtime(
+        estimate_mod, integrate, readings=readings, data=MILD, read=_local(20, 10),
+        evap_read=_local(20, 9, 30),
+    )
+    assert estimate_mod.inverter_powers(split) == (None, None)

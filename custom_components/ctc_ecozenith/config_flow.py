@@ -51,6 +51,10 @@ from .const import (
     CONF_MENU_ROOT,
     CONF_MENU_VERSION,
     CONF_MODBUS_PORT,
+    CONF_POWER_ENTITY,
+    CONF_POWER_SETUP,
+    CONF_POWER_SOURCE,
+    CONF_RATED_POWER,
     CONF_RESTORE_PAGE,
     CONF_SEND_STATISTICS,
     CONF_SETTINGS_STEM,
@@ -71,6 +75,7 @@ from .const import (
     MAX_LIVE_INTERVAL,
     MIN_LIVE_INTERVAL,
     MIN_SLOW_INTERVAL,
+    POWER_SOURCES,
     has_display,
 )
 from .cop import live_page_default
@@ -157,6 +162,8 @@ STEP_MODBUS_BUSY = "modbus_busy"
 #: the page is given in, and the step that shows what was found.
 CONF_FIND_PAGE = "find_page"
 STEP_FIND_PAGE = "find_page"
+#: Where the source of the heat pump's electricity is picked (power_model.py).
+STEP_POWER = "power"
 CONF_PAGE = "page"
 STEP_FIND_PAGE_FOUND = "find_page_found"
 #: What the form says for a search that ended without the page, by why.
@@ -842,6 +849,15 @@ def page_label(page: Any) -> str:
     return f"{page.title} ({len(page.values)})"
 
 
+def power_typed(value: Any) -> float | None:
+    """A rated power as typed: a number above zero, in kilowatts, or None."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(number, 2) if number > 0 else None
+
+
 def _slow_schema(
     pages: list[Any],
     selected: list[int],
@@ -944,6 +960,8 @@ class CtcOptionsFlow(config_entries.OptionsFlow):
         self._pending: dict[str, Any] = {}
         #: What the search for the way to a page found, until it is saved.
         self._search: PageSearch | None = None
+        #: The walk the first form asked for, taken after the power step.
+        self._after_power: Any = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -1000,6 +1018,16 @@ class CtcOptionsFlow(config_entries.OptionsFlow):
                 # Each walks the panel, and one after the other in one dialog
                 # is more of the panel than anybody asked for at once.
                 return self.async_abort(reason="one_walk")
+            if user_input.get(CONF_POWER_SETUP):
+                # The source of the heat pump's electricity is asked on a
+                # form of its own, and a walk the first form asked for comes
+                # after it: the rest of both forms is saved with the walk.
+                self._after_power = (
+                    self.async_step_rescan if user_input.get("rescan")
+                    else self.async_step_find_page if user_input.get(CONF_FIND_PAGE)
+                    else None
+                )
+                return await self.async_step_power()
             if user_input.get("rescan"):
                 # The rest of the form rides along to the next step and is
                 # saved with it. Nothing is written yet: a write reloads the
@@ -1081,6 +1109,9 @@ class CtcOptionsFlow(config_entries.OptionsFlow):
                 ): bool,
                 # The switch on the CTC page is the same setting (switch.py).
                 vol.Optional(CONF_DEBUG_REPORT, default=debug_report_on(options)): bool,
+                # Opens the step where the heat pump's electricity is given a
+                # source, for the estimated power and energy (power_model.py).
+                vol.Optional(CONF_POWER_SETUP, default=False): bool,
                 vol.Optional("rescan", default=False): bool,
                 # Only where there is a display to search (roadmap L7).
                 **(
@@ -1308,6 +1339,69 @@ class CtcOptionsFlow(config_entries.OptionsFlow):
         )
 
     # ------------------------------------------------- the way to one page
+
+    async def async_step_power(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Pick where the heat pump's electricity comes from, for the estimated power and energy.
+
+        For a heat pump that measures neither its electricity nor its heat
+        (power_model.py): a meter on the heat pump's own supply, the house's
+        meter, which the power is then learnt from at each start and stop of
+        the compressor, a rated power typed in, or none, which makes no
+        sensors. A source that needs what the form did not get says so on
+        the form and saves nothing.
+        """
+        options = {**self._entry.options, **self._pending}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            source = user_input.get(CONF_POWER_SOURCE, POWER_SOURCES[0])
+            entity = user_input.get(CONF_POWER_ENTITY) or None
+            rated = power_typed(user_input.get(CONF_RATED_POWER))
+            if source in ("meter", "house") and entity is None:
+                errors["base"] = "power_entity_needed"
+            elif source == "rated" and rated is None:
+                errors["base"] = "rated_power_needed"
+            else:
+                self._pending.update({
+                    CONF_POWER_SOURCE: source if source in POWER_SOURCES else POWER_SOURCES[0],
+                    CONF_POWER_ENTITY: entity,
+                    CONF_RATED_POWER: rated,
+                })
+                if self._after_power is not None:
+                    return await self._after_power()
+                return await self._async_save(self._pending)
+            options = {**options, **user_input}
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_POWER_SOURCE,
+                    default=options.get(CONF_POWER_SOURCE) or POWER_SOURCES[0],
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=list(POWER_SOURCES),
+                        mode=selector.SelectSelectorMode.LIST,
+                        translation_key=CONF_POWER_SOURCE,
+                    )
+                ),
+                vol.Optional(
+                    CONF_POWER_ENTITY,
+                    description={"suggested_value": options.get(CONF_POWER_ENTITY)},
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor", device_class="power")
+                ),
+                vol.Optional(
+                    CONF_RATED_POWER,
+                    description={"suggested_value": options.get(CONF_RATED_POWER)},
+                ): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=0, max=40, step=0.1, unit_of_measurement="kW",
+                        mode=selector.NumberSelectorMode.BOX,
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(step_id=STEP_POWER, data_schema=schema, errors=errors)
 
     async def async_step_find_page(
         self, user_input: dict[str, Any] | None = None

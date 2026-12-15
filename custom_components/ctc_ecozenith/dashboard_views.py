@@ -259,6 +259,9 @@ _READINGS = (
       "aux_share_day", "aux_share_week", "aux_share_month", "aux_share_year",
       "aux_share_lifetime",
       HEAT_POWER, SUPPLIED_POWER,
+      # The estimated power and energy of a heat pump that measures neither
+      # (power_model.py), where the owner has picked a source of electricity.
+      "est_power_out", "est_power_in", "est_energy_out", "est_energy_in",
       ENERGY_OUT, "compressor_kwh", ENERGY_IN, "immersion_kwh",
       "immersion_upper_kw", "immersion_lower_kw",
       "current_l1", "current_l2", "current_l3", "hp1_power")),
@@ -345,6 +348,12 @@ _GRAPH_STAND_INS = {
     "graph_cop_today": ("cop_estimate_day",),
     "graph_cop": ("cop_estimate_day",),
 }
+#: The energy a day of a pump whose counters stand still: what the integration
+#: adds up itself (power_model.py) beside the immersion heater's own counter,
+#: which does count. Only where the owner has given the estimate a source of
+#: electricity, so that the sums exist: a pump that merely has no figure yet,
+#: on its first day, keeps its counters in the graph.
+_ENERGY_STAND_IN = ("est_energy_out", "est_energy_in", "immersion_kwh")
 #: The same for the overview's key figures: where the pump reports none, the
 #: estimate of the day stands where the day's own figure would.
 _KEY_STAND_INS = {"cop_day": "cop_estimate_day"}
@@ -1298,6 +1307,10 @@ def _graph_section(
     _id, kind, keys = _graph(graph_id)
     if graph_id in _GRAPH_STAND_INS and not build.cop_reported:
         keys = _GRAPH_STAND_INS[graph_id]
+    if graph_id == "graph_energy" and not build.cop_reported and build.entity_id(
+        _ENERGY_STAND_IN[0]
+    ):
+        keys = _ENERGY_STAND_IN
     return _section(_heading(text[graph_id], _graph_icon(graph_id, kind)),
                     [build.graph(graph_id, kind, keys)], column_span=2)
 

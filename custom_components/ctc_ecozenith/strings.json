@@ -93,6 +93,14 @@
       "options": {
         "none": "No live page"
       }
+    },
+    "power_source": {
+      "options": {
+        "none": "No estimate",
+        "meter": "A meter on the heat pump alone",
+        "house": "The house's meter, learnt at each start and stop",
+        "rated": "A rated power typed in below"
+      }
     }
   },
   "options": {
@@ -112,7 +120,8 @@
           "check_updates": "Tell me when a new version is released",
           "find_page": "Search for the way to a page",
           "live_page": "Live page",
-          "live_interval": "Live interval"
+          "live_interval": "Live interval",
+          "power_setup": "Set up estimated power and energy"
         },
         "data_description": {
           "enable_control": "Creates control entities that write to CTC's volatile 1000 registers. The controller forgets them about five minutes after the last write, so control releases itself if Home Assistant stops. The stored settings in the 61500 block are never written.",
@@ -123,7 +132,8 @@
           "slow_pages": "The figure after each page is how many values it holds.",
           "find_page": "For a page of the display that the reading of the menu does not reach, such as Kompressor VP1 on an i550 Pro. The next form asks for the page's number, and the search moves the panel, so somebody should stand at the panel.",
           "live_page": "The page the panel rests on between two walks, read every live interval without a press for as long as the panel shows it; none leaves the panel where the walk found it. Choosing a page ticks it among the pages to read. Shown once the menu has been read.",
-          "live_interval": "How often the live page is read while the panel shows it, in seconds, from 30 to 3600. Each read is two small requests to the display and moves nothing."
+          "live_interval": "How often the live page is read while the panel shows it, in seconds, from 30 to 3600. Each read is two small requests to the display and moves nothing.",
+          "power_setup": "For a heat pump that measures neither its electricity nor its heat, such as an EcoAir 420. The next form asks where its electricity is to come from."
         }
       },
       "rescan": {
@@ -148,6 +158,19 @@
       "find_page_found": {
         "title": "Page found",
         "description": "Page {page}, {title}, is {steps} presses from the operation data menu's root and was found after {tries} tries. It holds {count} values, and the panel is back where it was, or on the home screen. Submit to add the page to the menu, ticked, so it is read with the other pages; close the dialog and nothing is saved."
+      },
+      "power": {
+        "title": "Estimated power and energy",
+        "description": "For a heat pump that measures neither its electricity nor its heat output, such as one with a compressor of fixed speed. Given a source for the electricity, the integration makes four sensors: the supplied power and the heat output now, and both added up in kilowatt hours. The heat is the electricity times the estimated coefficient of performance from the refrigerant circuit's pressures, so the heat pump's page with the rows Förångning and Kondensering has to be among the pages that are read. With the house's meter the heat pump's power is learnt from the step in what the house draws each time the compressor starts and stops; the first figure comes after three clean steps, and it keeps learning.",
+        "data": {
+          "power_source": "Where the electricity comes from",
+          "power_entity": "Electricity meter",
+          "rated_power": "Rated power"
+        },
+        "data_description": {
+          "power_entity": "A power sensor in W or kW. For the house's meter, pick what the house consumes, not what it buys from the grid, where a battery or solar panels sit in between. It should report at least once a minute.",
+          "rated_power": "What the heat pump draws in operation at a flow of about 50 °C, in kilowatts, from its data sheet or a clamp meter. Used alone where there is no meter, and until the first steps have been learnt where the house's meter is used."
+        }
       }
     },
     "error": {
@@ -159,7 +182,9 @@
       "page_lost": "The search lost its way back in the menu and stopped. Nothing has been saved. Look at the panel: it may not be where it was.",
       "page_empty": "The page was found but holds no value to read. Nothing has been saved.",
       "page_gap": "The page was found but could not be read whole: a screen or a caption did not answer. Nothing has been saved; try again in a moment.",
-      "display_silent": "The display stopped answering during the search. Nothing has been saved."
+      "display_silent": "The display stopped answering during the search. Nothing has been saved.",
+      "power_entity_needed": "Pick the electricity meter that source is to read.",
+      "rated_power_needed": "Type in the rated power that source is to use."
     },
     "abort": {
       "panel_busy": "The panel is in use right now: the integration is reading the display's pages or walking its menu. Try again in a moment. Nothing has been changed.",
@@ -452,6 +477,18 @@
       },
       "display_harvest": {
         "name": "Last display harvest"
+      },
+      "est_energy_in": {
+        "name": "Estimated supplied energy"
+      },
+      "est_energy_out": {
+        "name": "Estimated heat energy"
+      },
+      "est_power_in": {
+        "name": "Estimated supplied power"
+      },
+      "est_power_out": {
+        "name": "Estimated heat output"
       },
       "hp1_brine_in": {
         "name": "Brine in"

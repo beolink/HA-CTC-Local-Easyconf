@@ -131,6 +131,41 @@ running. On a heat pump that measures neither the figure is rough, a
 coefficient and no kilowatt hours, and the attributes *method* and
 *uncertainty* say so.
 
+**Estimated power and energy, where the heat pump measures neither.** The
+same heat pumps have no supplied power and no delivered heat to show either,
+and four sensors fill in: *Estimated supplied power* and *Estimated heat
+output* in kilowatts, and both added up in kilowatt hours, *Estimated supplied
+energy* and *Estimated heat energy*, which only grow and can be given to the
+Energy dashboard. The heat is always the electricity times the estimated
+coefficient of performance above. Where the electricity comes from depends on
+what there is to go by:
+
+- *A heat pump with an inverter*, a 600 series, says what its compressor
+  draws in the display's row *Inverter Motoreffekt*. The sensors come by
+  themselves, with the next start of Home Assistant after the inverter has
+  first shown a power.
+- *A compressor of fixed speed*, a 400 series, says nothing, and the owner
+  picks a source under *Configure*, *Set up estimated power and energy*:
+  - **A meter on the heat pump alone.** The meter is the power.
+  - **The house's meter.** A compressor of fixed speed is on or off, so each
+    start and each stop shows as a step in what the house draws, and the
+    integration knows the moment of each from the status register. The step
+    is the heat pump's power at the condensing temperature of that moment,
+    fan and charge pump included. After three clean steps there is a line,
+    power against condensing temperature, and it keeps being refined: on an
+    EcoAir 420, 18 of 21 steps in fifteen hours lay on a line from 5.7 kW at
+    55 °C to 6.3 kW at 62 °C, and the three that did not were something else
+    in the house switching at the same moment, which are left out. A house
+    that is unsteady around a start gives no step that time; a meter that
+    reports less often than once a minute gives none at all.
+  - **A rated power**, typed in, for a house with no meter: the same line at
+    the height typed, and rougher. It also serves until the first steps are
+    in where the house's meter is used.
+
+The electricity is about as good as the meter it was learnt from. The heat is
+as rough as the estimated coefficient of performance, and its attribute
+*uncertainty* says so.
+
 **The share of auxiliary heat, *Auxiliary heat share* (*Spetsvärmeandel*), over
 the same spans but the first year.** How much of the electricity went to the immersion heater: its
 counter, Modbus register 62191, against the sum of it and the compressor's
@@ -512,6 +547,7 @@ that changed: that one is applied without a reload.
 | Tell me when a new version is released | on | Asks GitHub once a day and says so in the repairs view. |
 | Send anonymous usage statistics | asked in the last step of the set-up, unticked | One report a day; see [Anonymous statistics](https://github.com/beolink/HA-CTC-Local-Easyconf#anonymous-statistics). Switching it off stops the reporting; what was sent stays. |
 | Report all values to the developer | off | Sends what *Download diagnostics* holds, and the integration's own warnings and errors, every 30 minutes until it is switched off; see [Debug report](https://github.com/beolink/HA-CTC-Local-Easyconf#debug-report). The same setting as the switch on the CTC page, and switching it reloads nothing. |
+| Set up estimated power and energy | off | Opens a form where the heat pump's electricity is given a source, for a heat pump that measures neither its electricity nor its heat; see [What it reads](https://github.com/beolink/HA-CTC-Local-Easyconf#what-it-reads). |
 | Read the display's menu again | off | Walks the menu now and offers the pages again on the next form; see [The catch with the display](https://github.com/beolink/HA-CTC-Local-Easyconf#the-catch-with-the-display-and-what-the-integration-does-about-it). |
 | Search for the way to a page | off | For a page the reading of the menu does not reach: asks for its number on the next form and searches for the way there once, with somebody at the panel. Offered where the entry has a display; see [The catch with the display](https://github.com/beolink/HA-CTC-Local-Easyconf#the-catch-with-the-display-and-what-the-integration-does-about-it). |
 

@@ -519,6 +519,34 @@ def test_the_estimate_stands_in_over_the_month_and_among_the_key_figures(
     assert "cop_day" in keys
 
 
+def test_the_estimated_energy_stands_in_for_counters_that_stand_still(dashboard_views, pumps):
+    """Only where the sums exist: a pump with no figure yet keeps its counters in the graph."""
+    pump = {**pumps["vsh"], "cop_reported": False}
+    pump["entities"] = {
+        **pump["entities"],
+        "est_energy_out": "sensor.ctc_ecozenith_i255_uppskattad_avgiven_varmeenergi",
+        "est_energy_in": "sensor.ctc_ecozenith_i255_uppskattad_tillford_energi",
+    }
+    energy = _section(_tab(dashboard_views, pump, "performance"), "Energi per dygn")["cards"][1]
+    assert _lines(energy, "cop") == [
+        pump["entities"][key] for key in ("est_energy_out", "est_energy_in", "immersion_kwh")
+    ]
+    assert {s["stat"] for s in energy["series"] if s["axis"] == "cop"} == {"change"}
+    # The four have their rows among the energy readings.
+    rows = _keys(pump, _section(_tab(dashboard_views, pump, "performance"),
+                                "Energi och värmefaktor"))
+    assert {"est_energy_out", "est_energy_in"} <= set(rows)
+    # Without the sums the counters stay, whatever the pump reports.
+    bare = {**pumps["vsh"], "cop_reported": False}
+    energy = _section(_tab(dashboard_views, bare, "performance"), "Energi per dygn")["cards"][1]
+    assert bare["entities"]["compressor_kwh"] in _lines(energy, "cop")
+    # And a pump that reports its own keeps its counters beside the estimate.
+    own = {**pump, "cop_reported": True}
+    energy = _section(_tab(dashboard_views, own, "performance"), "Energi per dygn")["cards"][1]
+    assert own["entities"]["compressor_kwh"] in _lines(energy, "cop")
+    assert own["entities"]["est_energy_in"] not in _lines(energy, "cop")
+
+
 def test_a_description_from_before_the_word_keeps_the_pumps_own_figure(dashboard_views, pumps):
     pump = {**pumps["vsh"]}
     pump.pop("cop_reported", None)
@@ -869,6 +897,9 @@ def test_every_key_on_the_page_is_a_unique_id_the_integration_creates(dashboard_
     # The temperature differences (GitHub issue 2), a table in const.py.
     assert "unique_id(runtime.device, delta.key)" in _source("sensor.py")
     created |= {d.key for d in load("delta_t").DELTA_T_SENSORS}
+    # The estimated power and energy (power_model.py), a table in sensor.py.
+    estimates = re.search(r"ENERGY_ESTIMATES = \((.*?)\n\)", _source("sensor.py"), re.S)
+    created |= set(re.findall(r'\("([a-z_]+)", "', estimates.group(1)))
     created |= {r.key for r in const.CONTROL_NUMBERS + const.CONTROL_SELECTS}
     created |= set(re.findall(r'DerivedBinary\(\s*"([a-z0-9_]+)"', _source("binary_sensor.py")))
     identity = re.search(r"IDENTITY_ROWS = \((.*?)\n\)", _source("sensor.py"), re.S)

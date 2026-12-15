@@ -3,6 +3,46 @@
 The notes of a release are its tag's message, as the README says under
 Releases. This file collects what is on its way into the next release.
 
+## Unreleased
+
+### Added
+
+- **Estimated power and energy for heat pumps that measure neither.** Four
+  sensors, *Estimated supplied power* and *Estimated heat output* in
+  kilowatts and *Estimated supplied energy* and *Estimated heat energy* in
+  kilowatt hours, which only grow and can be given to the Energy dashboard.
+  The heat is the electricity times the estimated coefficient of performance.
+  A heat pump with an inverter and no flow meter, a 600 series, gets them by
+  itself from the display's row *Inverter Motoreffekt*. A heat pump with a
+  compressor of fixed speed, a 400 series, gets them once the owner has
+  picked where its electricity comes from, on a new form under *Configure*,
+  *Set up estimated power and energy*: a meter on the heat pump alone, the
+  house's meter, or a rated power typed in.
+- **The house's meter teaches the heat pump's power.** A compressor of fixed
+  speed is on or off, so each start and stop shows as a step in what the
+  house draws. The integration reads the step off the meter around the
+  moment the status register changes, keeps it with the condensing
+  temperature it was read at, and puts a line through the steps. Three clean
+  steps give the first figure, and the line keeps being refined. A step where
+  something else in the house switched at the same moment lies far from the
+  line and is left out; an unsteady house, an immersion heater changing
+  beside it, or two changes close together give no step that time. The
+  sensor's attributes show the line: the number of steps, the power at a
+  condensing temperature of 55 °C, the slope and the last step.
+- On the CTC page the four stand among the energy readings, and *Energy per
+  day* draws the estimated energies beside the immersion heater's counter on
+  a pump whose own counters stand still.
+
+### Fixed
+
+- **A reload no longer counts time twice in the estimate's sums, nor loses
+  some.** The display's stored harvest comes back at a start and is offered
+  to the sums as a reading. When it was older than the reading the sums were
+  last written at, it became their baseline, and the next harvest counted the
+  time between the two a second time. An older reading is now left alone. The
+  sums are also written down when the entry is unloaded, where a reload used
+  to begin again from what the disk held, some minutes short.
+
 ## 26.12.1 (2026-12-15)
 
 ### Added

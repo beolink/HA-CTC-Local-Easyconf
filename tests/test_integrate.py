@@ -95,6 +95,16 @@ def test_the_same_harvest_twice_and_a_clock_that_went_back_add_nothing(integrate
     assert adder.totals == (None, None)
 
 
+def test_an_older_reading_does_not_move_the_baseline(integrate):
+    adder = integrate.PowerIntegrator(FakeStore())
+    adder.note(_at(0), 6.0, 2.0)
+    adder.note(_at(30), 6.0, 2.0)
+    assert adder.note(_at(0), 6.0, 2.0) is False
+    assert adder.note(_at(60), 6.0, 2.0) is True
+    assert adder.totals == (6.0, 2.0)
+    assert adder.hours == 1.0
+
+
 def test_a_reading_that_is_not_a_number_is_no_reading(integrate):
     adder = integrate.PowerIntegrator(FakeStore())
     adder.note(_at(0), 4.0, 1.0)

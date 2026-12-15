@@ -63,6 +63,15 @@ from .cop_estimate import (
     SILENT,
 )
 from .integrate import MAX_GAP
+from .power_model import (
+    HAS_INVERTER,
+    LEARNING,
+    METER_QUIET,
+    MIN_STEPS,
+    NO_CIRCUIT,
+    NO_RATED,
+    STATUS_UNKNOWN,
+)
 
 #: The languages the texts are written in, Swedish first: it is the reserve.
 SWEDISH = "sv"
@@ -697,8 +706,70 @@ CONTROL: dict[str, Text] = {
     ),
 }
 
+_ENERGY_WHAT = Text(
+    "Uppskattning för en värmepump som varken mäter sin el eller sin värme, som en EcoAir 420 "
+    "med kompressor på fast varvtal. Elen kommer ur den källa som är vald under Konfigurera: en "
+    "elmätare på värmepumpen, husets elmätare eller en angiven märkeffekt. En värmepump med "
+    "inverter men utan flödesmätare, som 600-serien, får talen utan val: elen är då raden "
+    "Inverter Motoreffekt delat med 0,95, läst vid varje skörd av displayen. Med husets elmätare "
+    "lär sig integrationen pumpens effekt av steget i husets förbrukning varje gång kompressorn "
+    f"startar och stannar, och lägger en linje genom stegen, effekt mot kondenseringstemperatur; "
+    f"efter {MIN_STEPS} steg finns ett tal. Ett steg där något annat i huset slog om samtidigt "
+    "ligger långt från linjen och lämnas utanför. Värmen är elen gånger den uppskattade "
+    "värmefaktorn ur köldmediekretsens tryck, och ingen värme räknas under avfrostning.",
+    "An estimate for a heat pump that measures neither its electricity nor its heat, as an "
+    "EcoAir 420 with a compressor of fixed speed. The electricity comes from the source picked "
+    "under Configure: a meter on the heat pump, the house's meter or a rated power typed in. A "
+    "heat pump with an inverter but no flow meter, as the 600 series, gets the figures unasked: "
+    "the electricity is then the row Inverter Motoreffekt divided by 0.95, read at every "
+    "harvest of the display. "
+    "With the house's meter the integration learns the heat pump's power from the step in what "
+    "the house draws each time the compressor starts and stops, and reads a line through the "
+    f"steps, power against condensing temperature; after {MIN_STEPS} steps there is a figure. A "
+    "step where something else in the house switched at the same moment lies far from the line "
+    "and is left out. The heat is the electricity times the estimated coefficient of "
+    "performance from the refrigerant circuit's pressures, and no heat counts during a defrost.",
+)
+_ENERGY_EDGES = Text(
+    "Attributet method säger varifrån elen kommer, och attributet skäl varför ett tal saknas. "
+    "Elen är ungefär så bra som mätaren den är lärd av. Värmen är grövre, och attributet "
+    "uncertainty säger hur mycket.",
+    "The attribute method says where the electricity comes from, and the attribute reason why "
+    "a figure is missing. The electricity is about as good as the meter it was learnt from. "
+    "The heat is rougher, and the attribute uncertainty says by how much.",
+)
+
 #: Worked out by the integration rather than read.
 DERIVED: dict[str, Text] = {
+    "est_power_in": Text(
+        f"El som värmepumpen drar just nu. {_ENERGY_WHAT} En kompressor som står stilla räknas "
+        f"som noll när elen kommer ur linjen; fläkt och elektronik i vila räknas inte. "
+        f"{_ENERGY_EDGES} Med husets elmätare visar attributen också linjen: antal steg, effekten "
+        "vid 55 °C kondensering, lutningen och det senaste steget.",
+        f"The electricity the heat pump draws right now. {_ENERGY_WHAT.en} A compressor that "
+        "stands still counts as zero where the electricity comes from the line; the fan and the "
+        f"electronics at rest are not counted. {_ENERGY_EDGES.en} With the house's meter the "
+        "attributes show the line as well: the number of steps, the power at a condensing "
+        "temperature of 55 °C, the slope and the last step.",
+    ),
+    "est_power_out": Text(
+        f"Värme som värmepumpen ger just nu. {_ENERGY_WHAT} {_ENERGY_EDGES}",
+        f"The heat the heat pump gives right now. {_ENERGY_WHAT.en} {_ENERGY_EDGES.en}",
+    ),
+    "est_energy_in": Text(
+        "El som värmepumpen har dragit sedan uppskattningen slogs på, summerad vid varje "
+        f"Modbus-avläsning. {_ENERGY_WHAT} Räknaren växer bara, så den går att lägga in i "
+        f"Energi-panelen. {_ENERGY_EDGES}",
+        "The electricity the heat pump has drawn since the estimate was switched on, added up "
+        f"at every Modbus poll. {_ENERGY_WHAT.en} The counter only grows, so it can be given to "
+        f"the Energy dashboard. {_ENERGY_EDGES.en}",
+    ),
+    "est_energy_out": Text(
+        "Värme som värmepumpen har gett sedan uppskattningen slogs på, summerad vid varje "
+        f"Modbus-avläsning. {_ENERGY_WHAT} Räknaren växer bara. {_ENERGY_EDGES}",
+        "The heat the heat pump has given since the estimate was switched on, added up at "
+        f"every Modbus poll. {_ENERGY_WHAT.en} The counter only grows. {_ENERGY_EDGES.en}",
+    ),
     "delta_t_heating": Text(
         "Framledning VS1 minus Returtemperatur: hur mycket vattnet svalnar på vägen genom "
         "radiatorerna eller golvvärmen. En stor skillnad betyder lite vatten som ger av mycket "
@@ -1563,6 +1634,41 @@ def display_explanation(
 TABLES: tuple[dict[str, Text], ...] = (MODBUS, CONTROL, DERIVED, IDENTITY, HARVEST, OWN)
 
 
+#: Why the estimated power has no figure (power_model.py), by key.
+POWER_REASONS: dict[str, Text] = {
+    METER_QUIET: Text(
+        "elmätaren ger inget värde",
+        "the meter gives no value",
+    ),
+    STATUS_UNKNOWN: Text(
+        "värmepumpens status är inte avläst, så det är inte känt om kompressorn går",
+        "the heat pump's status has not been read, so it is not known whether the compressor runs",
+    ),
+    HAS_INVERTER: Text(
+        "värmepumpen har inverter och varierar sin effekt, så den går inte att lära av start "
+        "och stopp; välj en elmätare på värmepumpen",
+        "the heat pump has an inverter and varies its power, so it cannot be learnt from starts "
+        "and stops; pick a meter on the heat pump",
+    ),
+    LEARNING: Text(
+        f"lär sig fortfarande: {MIN_STEPS} rena steg i husets förbrukning vid start eller stopp "
+        "behövs, och attributet steps säger hur många som finns",
+        f"still learning: {MIN_STEPS} clean steps in what the house draws at a start or a stop "
+        "are needed, and the attribute steps says how many there are",
+    ),
+    NO_RATED: Text(
+        "ingen märkeffekt är angiven",
+        "no rated power has been typed in",
+    ),
+    NO_CIRCUIT: Text(
+        "köldmediet eller trycken är inte avlästa ännu: köldmediet läses av displayens rader "
+        "Förångning och Kondensering vid en skörd medan kompressorn går",
+        "the refrigerant or the pressures have not been read yet: the refrigerant is read off "
+        "the display's rows Förångning and Kondensering at a harvest while the compressor runs",
+    ),
+}
+
+
 def explain(key: str, lang: str | None = SWEDISH) -> str | None:
     """The explanation for anything but a display row, or None for an unknown key."""
     for table in TABLES:
@@ -1599,6 +1705,24 @@ _SOURCES: dict[str, Text] = {
     **dict.fromkeys(
         ("last_start", "starts_today", "last_run", "defrosts_today", "last_defrost"),
         _DERIVED_FROM_TRANSITIONS,
+    ),
+    **dict.fromkeys(
+        ("est_power_in", "est_energy_in"),
+        Text(
+            "Räknas fram ur den valda elkällan och köldmediekretsens högtryck, "
+            "Modbus-register 62067",
+            "Worked out from the chosen source of electricity and the refrigerant circuit's "
+            "high pressure, Modbus register 62067",
+        ),
+    ),
+    **dict.fromkeys(
+        ("est_power_out", "est_energy_out"),
+        Text(
+            "Räknas fram ur den valda elkällan och köldmediekretsens två tryck, "
+            "Modbus-register 62067 och 62077",
+            "Worked out from the chosen source of electricity and the refrigerant circuit's "
+            "two pressures, Modbus registers 62067 and 62077",
+        ),
     ),
     "delta_t_heating": Text(
         "Räknas fram ur Framledning VS1 och Returtemperatur, Modbus-register 62011 och 62015",

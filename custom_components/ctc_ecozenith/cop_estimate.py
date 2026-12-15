@@ -469,26 +469,65 @@ def estimate_for(runtime: Any, span: str, when: datetime | None = None) -> Estim
     return replace(result, read_at=read_at) if span == "now" else result
 
 
-def _carnot_estimate_for(runtime: Any, span: str, when: datetime | None) -> Estimate:
-    """As estimate_for, with the heat worked out from the refrigerant circuit."""
-    integrator = runtime.carnot_estimate
+def _carnot_reading(runtime: Any) -> tuple[tuple[float, float] | None, datetime | None]:
+    """The worked out heat and the electricity of the latest harvest, and when it was read.
+
+    The pair is None unless the inverter's row and the circuit's two were read
+    in one harvest.
+    """
     evaporation, condensation = runtime.refrigerant_rows
     inverter_row = runtime.inverter_power
     web = getattr(runtime, "web", None)
+    if web is None:
+        return None, None
+    read_at = row_read_at(web, inverter_row.key)
+    if read_at is None or any(
+        row_read_at(web, row.key) != read_at for row in (evaporation, condensation)
+    ):
+        return None, read_at
+    pair = carnot_pair(
+        web.data, evaporation.key, condensation.key, inverter_row.key,
+        defrosting=_defrosting(runtime),
+    )
+    return pair, read_at
+
+
+def shows_inverter_energy(runtime: Any) -> bool:
+    """Whether the estimated power and energy come from the inverter's row, unasked.
+
+    A heat pump with an inverter and no flow meter, a 600 series, reports no
+    delivered heat and reads CTC's marker as its supplied power, but its
+    inverter says what the compressor draws, and the circuit's sums have
+    added that up beside the heat worked out from it all along. They are
+    shown as the four sensors of power_model.py without the owner picking a
+    source, where he has picked none and the inverter has ever shown a power.
+    """
+    if getattr(runtime, "energy", None) is not None or not uses_carnot(runtime):
+        return False
+    return _ever_powered(runtime, runtime.inverter_power.key)
+
+
+def inverter_powers(runtime: Any) -> tuple[float | None, float | None]:
+    """(heat, electricity) of the latest harvest in kilowatts, from the inverter's row."""
+    pair, _read_at = _carnot_reading(runtime)
+    return (None, None) if pair is None else pair
+
+
+def inverter_totals(runtime: Any) -> tuple[float | None, float | None]:
+    """(heat, electricity) the circuit's sums hold, in kilowatt hours, or nothing yet."""
+    life = runtime.carnot_estimate.lifetime()
+    if life.hours <= 0:
+        return None, None
+    return round(life.heat, 2), round(life.electric, 2)
+
+
+def _carnot_estimate_for(runtime: Any, span: str, when: datetime | None) -> Estimate:
+    """As estimate_for, with the heat worked out from the refrigerant circuit."""
+    integrator = runtime.carnot_estimate
     now = when or datetime.now(UTC)
     life = integrator.lifetime()
     today = integrator.today(integrator.local_day(now))
-    pair = None
-    read_at = None
-    if web is not None:
-        read_at = row_read_at(web, inverter_row.key)
-        if read_at is not None and all(
-            row_read_at(web, row.key) == read_at for row in (evaporation, condensation)
-        ):
-            pair = carnot_pair(
-                web.data, evaporation.key, condensation.key, inverter_row.key,
-                defrosting=_defrosting(runtime),
-            )
+    pair, read_at = _carnot_reading(runtime)
     result = estimate(span, life, today, pair, basis=BASIS_CARNOT)
     return replace(result, read_at=read_at) if span == "now" else result
 

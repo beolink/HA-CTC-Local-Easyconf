@@ -24,7 +24,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
@@ -58,6 +58,9 @@ from .const import (
     CONF_MENU_ROOT,
     CONF_MENU_VERSION,
     CONF_MODBUS_PORT,
+    CONF_POWER_ENTITY,
+    CONF_POWER_SOURCE,
+    CONF_RATED_POWER,
     CONF_RESTORE_PAGE,
     CONF_SLAVE,
     CONF_SLOW_INTERVAL,
@@ -75,6 +78,7 @@ from .const import (
     LANG_SWEDISH,
     MIN_LIVE_INTERVAL,
     PLATFORMS,
+    POWER_SOURCES,
     RELEASES_API,
     RELEASES_PAGE,
     SlowPage,
@@ -103,6 +107,7 @@ from .cop import (
     powered_on_hours,
 )
 from .cop_estimate import (
+    HIGH_PRESSURE_KEY,
     carnot_pair,
     circuit_pairs,
     estimate_for,
@@ -142,7 +147,12 @@ from .keys import (
 )
 from .modbus_api import CtcModbusClient, hold_library_quiet
 from .modbus_probe import BUSY, CLOSED, async_classify_cached
-from .refrigerant import CURVES as REFRIGERANT_CURVES, identify as identify_refrigerant
+from .power_model import SOURCE_HOUSE, SOURCE_METER, SOURCE_NONE, EnergyEstimate, kilowatts
+from .refrigerant import (
+    CURVES as REFRIGERANT_CURVES,
+    dew_temperature,
+    identify as identify_refrigerant,
+)
 from .seen import (
     STORAGE_MINOR_VERSION as SEEN_MINOR_VERSION,
     STORAGE_VERSION as SEEN_STORAGE_VERSION,
@@ -163,6 +173,15 @@ _LOGGER = logging.getLogger(__name__)
 #: How often the two lifetime counters are written down. Only one sample a day
 #: is kept, so this is about not missing a day rather than about resolution.
 COP_SAMPLE_INTERVAL = timedelta(hours=6)
+
+def _positive(value: Any) -> float | None:
+    """A typed figure as a number above zero, or None."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
 
 #: How often the sums of the circuit's pressures are written down. They are
 #: added to at every Modbus poll, and a write at every poll would wear the disk
@@ -1234,6 +1253,9 @@ class CtcRuntime:
     #: display's pairs of temperature and pressure, which say which refrigerant
     #: the pressures are to be read by, and the refrigerant once they have.
     pressure_estimate: EstimateIntegrator | None = None
+    #: The electricity and the heat of a heat pump that measures neither, by
+    #: the source the owner picked, with their sums; None where none is picked.
+    energy: EnergyEstimate | None = None
     refrigerant_pairs: tuple[tuple[Any, Any], tuple[Any, Any]] | None = None
     refrigerant: str | None = None
     #: Candidate rows for the unit's powered-on hours; the largest is used.
@@ -1644,7 +1666,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: CtcConfigEntry) -> bool:
 
         _pressure()
         entry.async_on_unload(modbus.async_add_listener(_pressure))
-        entry.async_on_unload(pressure.save_now)
         runtime.starts_per_day = find_starts_per_day(pages)
         if runtime.energy_out is not None and runtime.energy_in is None:
             # The older display software, as on an i360, counts delivered heat
@@ -1769,6 +1790,78 @@ async def async_setup_entry(hass: HomeAssistant, entry: CtcConfigEntry) -> bool:
             entry.async_on_unload(
                 async_track_time_interval(hass, _read_live_page, timedelta(seconds=live_interval))
             )
+
+    # The electricity and the heat of a heat pump that measures neither, by the
+    # source the owner picked (power_model.py): a meter of the heat pump's own,
+    # the house's meter, which the power is learnt from at each start and stop
+    # of the compressor, or a rated power. The heat is the electricity times
+    # the figure the circuit's pressures give, so it wants the refrigerant,
+    # which the display names; the sums and the learnt line share a store.
+    source = options.get(CONF_POWER_SOURCE, SOURCE_NONE)
+    if source in POWER_SOURCES and source != SOURCE_NONE:
+        energy_sums = EstimateIntegrator(
+            Store(hass, INTEGRATE_STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_energy_estimate"),
+            zone=dt_util.get_default_time_zone(),
+        )
+        await energy_sums.async_load()
+        energy = EnergyEstimate(source, energy_sums, _positive(options.get(CONF_RATED_POWER)))
+        runtime.energy = energy
+        meter_entity = options.get(CONF_POWER_ENTITY)
+        if source in (SOURCE_METER, SOURCE_HOUSE) and meter_entity:
+
+            def _meter_state(state: Any) -> None:
+                if state is not None:
+                    energy.meter(
+                        dt_util.utcnow(),
+                        kilowatts(state.state, state.attributes.get("unit_of_measurement")),
+                    )
+
+            @callback
+            def _meter_changed(event: Any) -> None:
+                _meter_state(event.data.get("new_state"))
+
+            _meter_state(hass.states.get(meter_entity))
+            entry.async_on_unload(
+                async_track_state_change_event(hass, [meter_entity], _meter_changed)
+            )
+        energy_saved = [dt_util.utcnow()]
+
+        def _energy() -> None:
+            if not modbus.last_update_success:
+                return
+            data = modbus.data or {}
+            pair = pressure_pair(
+                data, runtime.refrigerant,
+                running=watch.running, defrosting=bool(watch.defrosting),
+            )
+            now = dt_util.utcnow()
+            learnt = energy.poll(
+                now,
+                running=watch.running,
+                condensing=dew_temperature(runtime.refrigerant, data.get(HIGH_PRESSURE_KEY)),
+                share=None if pair is None else pair[0],
+                immersion=sum(
+                    value for key in ("immersion_upper_kw", "immersion_lower_kw")
+                    if isinstance(value := data.get(key), (int, float))
+                ),
+                # A line describes a compressor of fixed speed only; a meter
+                # of the heat pump's own needs no line.
+                fixed_speed=uses_pressure(runtime),
+            )
+            if learnt is not None:
+                _LOGGER.info(
+                    "The house's meter showed the heat pump drawing %.2f kW at a %s, "
+                    "condensing at %.1f °C; %d such steps are kept",
+                    learnt.kw, learnt.kind, learnt.condensing, len(energy.model.steps),
+                )
+            if learnt is not None or (
+                (now - energy_saved[0]).total_seconds() >= PRESSURE_SAVE_SECONDS
+            ):
+                energy_saved[0] = now
+                energy_sums.save_now()
+
+        _energy()
+        entry.async_on_unload(modbus.async_add_listener(_energy))
 
     # What this installation actually has, learnt from what it reports: CTC
     # answers with a clean zero for hardware and registers it does not use.
@@ -1906,6 +1999,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: CtcConfigEntry) -> bool
         # this point would hold the controller's single slot against it.
         await runtime.control.async_stop()
         await runtime.modbus.client.async_shutdown()
+        # The estimate's sums, written down before the next set-up reads
+        # them: they are saved with a delay, or at a pace of their own, and a
+        # reload that came in between began again from what the disk held,
+        # some minutes short, or without a refrigerant just read.
+        for sums in (
+            runtime.heat_estimate,
+            runtime.carnot_estimate,
+            runtime.pressure_estimate,
+            runtime.energy.sums if runtime.energy is not None else None,
+        ):
+            if sums is not None:
+                await sums.async_save()
         dashboard.async_announce_change(hass)
     return unloaded
 
@@ -1951,5 +2056,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: CtcConfigEntry) -> None
     ).async_remove()
     await Store(
         hass, INTEGRATE_STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_cop_estimate_pressure"
+    ).async_remove()
+    await Store(
+        hass, INTEGRATE_STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_energy_estimate"
     ).async_remove()
     await Store(hass, ALARM_STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_alarms").async_remove()

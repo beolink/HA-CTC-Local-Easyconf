@@ -93,6 +93,14 @@
       "options": {
         "none": "Ingen direktläst sida"
       }
+    },
+    "power_source": {
+      "options": {
+        "none": "Ingen uppskattning",
+        "meter": "En mätare på enbart värmepumpen",
+        "house": "Husets mätare, inlärt vid varje start och stopp",
+        "rated": "En märkeffekt angiven nedan"
+      }
     }
   },
   "options": {
@@ -112,7 +120,8 @@
           "check_updates": "Säg till när en ny version släpps",
           "find_page": "Sök väg till en sida",
           "live_page": "Direktläst sida",
-          "live_interval": "Direktintervall"
+          "live_interval": "Direktintervall",
+          "power_setup": "Ställ in uppskattad effekt och energi"
         },
         "data_description": {
           "enable_control": "Skapar styrentiteter som skriver till CTC:s flyktiga 1000-register. De nollställs av pumpen cirka fem minuter efter sista skrivningen, så styrningen släpper av sig själv om Home Assistant stannar. De lagrade inställningarna i 61500-serien rörs aldrig.",
@@ -123,7 +132,8 @@
           "slow_pages": "Talet efter varje sida är hur många värden den har.",
           "find_page": "För en sida på displayen som menyläsningen inte når, till exempel Kompressor VP1 på en i550 Pro. Nästa formulär frågar efter sidans nummer, och sökningen flyttar panelen, så någon bör stå vid panelen.",
           "live_page": "Sidan panelen vilar på mellan två bläddringar, läst varje direktintervall utan tryck så länge panelen visar den; ingen lämnar panelen där bläddringen fann den. Väljer du en sida kryssas den också bland sidorna att hämta. Visas när menyn har lästs.",
-          "live_interval": "Hur ofta den direktlästa sidan läses medan panelen visar den, i sekunder, från 30 till 3600. Varje läsning är två små anrop till displayen och flyttar ingenting."
+          "live_interval": "Hur ofta den direktlästa sidan läses medan panelen visar den, i sekunder, från 30 till 3600. Varje läsning är två små anrop till displayen och flyttar ingenting.",
+          "power_setup": "För en värmepump som varken mäter sin el eller sin värme, som en EcoAir 420. Nästa formulär frågar varifrån elen ska hämtas."
         }
       },
       "rescan": {
@@ -148,6 +158,19 @@
       "find_page_found": {
         "title": "Sidan hittades",
         "description": "Sida {page}, {title}, ligger {steps} tryck från driftinfomenyns rot och hittades efter {tries} försök. Den har {count} värden, och panelen står där den stod eller på hemskärmen. Skicka för att lägga sidan i menyn, ikryssad, så hämtas den med de andra sidorna; stäng dialogen så sparas ingenting."
+      },
+      "power": {
+        "title": "Uppskattad effekt och energi",
+        "description": "För en värmepump som varken mäter sin el eller sin avgivna värme, som en med kompressor på fast varvtal. Med en källa för elen gör integrationen fyra sensorer: tillförd effekt och avgiven värme just nu, och båda summerade i kilowattimmar. Värmen är elen gånger den uppskattade värmefaktorn ur köldmediekretsens tryck, så värmepumpens sida med raderna Förångning och Kondensering måste vara bland sidorna som hämtas. Med husets elmätare lärs värmepumpens effekt av steget i husets förbrukning varje gång kompressorn startar och stannar; det första talet kommer efter tre rena steg, och inlärningen fortsätter sedan.",
+        "data": {
+          "power_source": "Varifrån elen kommer",
+          "power_entity": "Elmätare",
+          "rated_power": "Märkeffekt"
+        },
+        "data_description": {
+          "power_entity": "En effektsensor i W eller kW. För husets mätare: välj det huset förbrukar, inte det som köps från nätet, där ett batteri eller solceller sitter emellan. Den bör rapportera minst en gång i minuten.",
+          "rated_power": "Det värmepumpen drar i drift vid en framledning på cirka 50 °C, i kilowatt, ur databladet eller mätt med tångamperemeter. Används ensam där ingen mätare finns, och tills de första stegen är inlärda där husets mätare används."
+        }
       }
     },
     "error": {
@@ -159,7 +182,9 @@
       "page_lost": "Sökningen tappade vägen tillbaka i menyn och avbröts. Inget har sparats. Titta på panelen: den står kanske inte där den stod.",
       "page_empty": "Sidan hittades men har inget värde att läsa. Inget har sparats.",
       "page_gap": "Sidan hittades men gick inte att läsa hel: en skärm eller en rubrik svarade inte. Inget har sparats; försök igen om en stund.",
-      "display_silent": "Displayen slutade svara under sökningen. Inget har sparats."
+      "display_silent": "Displayen slutade svara under sökningen. Inget har sparats.",
+      "power_entity_needed": "Välj elmätaren som den källan ska läsa.",
+      "rated_power_needed": "Ange märkeffekten som den källan ska använda."
     },
     "abort": {
       "panel_busy": "Panelen används just nu: integrationen läser displayens sidor eller går genom menyn. Försök om en stund. Inget har ändrats.",
@@ -452,6 +477,18 @@
       },
       "display_harvest": {
         "name": "Senaste displayskörd"
+      },
+      "est_energy_in": {
+        "name": "Uppskattad tillförd energi"
+      },
+      "est_energy_out": {
+        "name": "Uppskattad avgiven värmeenergi"
+      },
+      "est_power_in": {
+        "name": "Uppskattad tillförd effekt"
+      },
+      "est_power_out": {
+        "name": "Uppskattad avgiven värme"
       },
       "hp1_brine_in": {
         "name": "Köldbärare in"

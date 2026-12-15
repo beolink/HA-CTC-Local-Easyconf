@@ -95,6 +95,23 @@ def _step(
     return hours, (previous[1] + out) / 2 * hours, (previous[2] + consumed) / 2 * hours
 
 
+def _older(previous: tuple[datetime, float, float] | None, when: datetime) -> bool:
+    """Whether a reading is an older one than the baseline, come in after it.
+
+    The display's stored harvest comes back with a restart and is offered as
+    a reading, and it can be older than the reading the sums were last
+    written down at. Taken as the new baseline it moved the baseline back,
+    and the next harvest counted the time between the two readings a second
+    time. Such a reading is left alone, baseline and all. A reading older by
+    more than :data:`MAX_GAP` is a clock that was set back, and the sums
+    begin again from it as before, since they would otherwise stand still
+    until the clock had caught up.
+    """
+    if previous is None or when >= previous[0]:
+        return False
+    return previous[0] - when <= MAX_GAP
+
+
 class PowerIntegrator:
     """Two running sums of kilowatt hours, from two kilowatt readings over time."""
 
@@ -157,6 +174,8 @@ class PowerIntegrator:
         if not isinstance(when, datetime) or out is None or consumed is None:
             return False
         previous = self._last
+        if _older(previous, when):
+            return False
         self._last = (when, out, consumed)
         if previous is None:
             return False
@@ -273,6 +292,8 @@ class EstimateIntegrator:
         if not isinstance(when, datetime) or heat is None or electric is None:
             return False
         previous = self._last
+        if _older(previous, when):
+            return False
         self._last = (when, heat, electric)
         day = self.local_day(when)
         if self._day is None or day > self._day:

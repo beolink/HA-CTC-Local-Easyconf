@@ -94,6 +94,17 @@ MIN_SLOW_INTERVAL: Final = 300
 CONF_LIVE_PAGE: Final = "live_page"
 CONF_LIVE_INTERVAL: Final = "live_interval"
 DEFAULT_LIVE_INTERVAL: Final = 60
+#: Where the heat pump's electricity comes from, for the estimated power and
+#: energy of a heat pump that measures neither (power_model.py): a meter on the
+#: heat pump's own supply, the house's meter, which the power is then learnt
+#: from at each start and stop, or a rated power typed in. The entity is the
+#: meter's, the rated power is in kilowatts at a condensing temperature of
+#: 55 °C, and the last is the tick box that opens the step, never stored.
+CONF_POWER_SOURCE: Final = "power_source"
+CONF_POWER_ENTITY: Final = "power_entity"
+CONF_RATED_POWER: Final = "rated_power"
+CONF_POWER_SETUP: Final = "power_setup"
+POWER_SOURCES: Final = ("none", "meter", "house", "rated")
 MIN_LIVE_INTERVAL: Final = 30
 MAX_LIVE_INTERVAL: Final = 3600
 #: The value of the live page's select that means no live page.

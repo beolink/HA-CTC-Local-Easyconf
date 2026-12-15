@@ -62,13 +62,17 @@ from .cop_estimate import (
     METHOD_CARNOT,
     METHOD_PRESSURE,
     estimate_for,
+    inverter_powers,
+    inverter_totals,
+    shows_inverter_energy,
     uses_pressure,
 )
 from .delta_t import DELTA_T_SENSORS, DeltaT, delta_t
 from .entity import async_switch_on_new_defaults, device_info
-from .explanations import ESTIMATE_REASONS
+from .explanations import ESTIMATE_REASONS, POWER_REASONS
 from .keys import prefix_of, previous_keys, unique_id
 from .overrides import held
+from .power_model import SOURCE_HOUSE
 from .rows import due_rows, split_rows, vanished_display_keys
 from .transitions import (
     MEAN_RUN_KEY,
@@ -210,6 +214,13 @@ async def async_setup_entry(
     # harvested: the reason it gives is what says which power is missing.
     if runtime.web is not None and getattr(runtime, "heat_estimate", None) is not None:
         entities.extend(CtcCopEstimateSensor(runtime, span) for span in ESTIMATE_SPANS)
+
+    # The electricity and the heat of a heat pump that measures neither, where
+    # the owner has picked a source for the electricity (power_model.py).
+    # A heat pump with an inverter and no flow meter gets them unasked, from
+    # the inverter's own power (cop_estimate.shows_inverter_energy).
+    if getattr(runtime, "energy", None) is not None or shows_inverter_energy(runtime):
+        entities.extend(CtcEnergyEstimateSensor(runtime, item) for item in ENERGY_ESTIMATES)
 
     # The sums the integration makes of the two power rows, where the machine's
     # own counters never move (integrate.py). Shown whether or not they are the
@@ -1010,6 +1021,106 @@ class CtcCopEstimateSensor(CoordinatorEntity, SensorEntity):
         if estimate.reason is not None:
             # The reason in both languages: skäl in Swedish, reason in English.
             text = ESTIMATE_REASONS[estimate.reason]
+            attributes["skäl"] = str(text)
+            attributes["reason"] = text.en
+        return attributes
+
+
+#: The four sensors of the estimated power and energy: the key, the Swedish
+#: name translations/sv.json carries word for word, whether it is the
+#: electricity or the heat, and whether it is the power now or the energy
+#: summed.
+ENERGY_ESTIMATES = (
+    ("est_power_in", "Uppskattad tillförd effekt", "electric", False),
+    ("est_power_out", "Uppskattad avgiven värme", "heat", False),
+    ("est_energy_in", "Uppskattad tillförd energi", "electric", True),
+    ("est_energy_out", "Uppskattad avgiven värmeenergi", "heat", True),
+)
+#: How far the estimated heat can be off: the electricity times a coefficient
+#: of performance that is itself an estimate (cop_estimate.CARNOT_UNCERTAINTY).
+ENERGY_METHODS = {
+    "meter": "elmätare på värmepumpen",
+    "house": "inlärd av husets elmätare vid start och stopp",
+    "rated": "angiven märkeffekt",
+}
+#: Where the owner has picked no source and the inverter gives the electricity.
+ENERGY_METHOD_INVERTER = "inverterns motoreffekt"
+
+
+class CtcEnergyEstimateSensor(CoordinatorEntity, SensorEntity):
+    """The estimated electricity or heat of a heat pump that measures neither (power_model.py).
+
+    Marked as what it is: the attribute method says where the electricity
+    comes from, and on the heat the attribute uncertainty says how rough the
+    coefficient of performance it is multiplied by is. The two energies only
+    grow, so they can be given to the Energy dashboard. Nothing here is
+    written to the heat pump.
+    """
+
+    _attr_has_entity_name = True
+
+    def __init__(self, runtime, item: tuple[str, str, str, bool]) -> None:
+        super().__init__(runtime.modbus)
+        key, _name, self._side, self._summed = item
+        self._runtime = runtime
+        self._attr_unique_id = unique_id(runtime.device, key)
+        self._attr_translation_key = key
+        self._attr_device_info = device_info(runtime.device)
+        self._attr_icon = "mdi:radiator" if self._side == "heat" else "mdi:lightning-bolt"
+        if self._summed:
+            self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+            self._attr_device_class = SensorDeviceClass.ENERGY
+            self._attr_state_class = SensorStateClass.TOTAL_INCREASING
+            self._attr_suggested_display_precision = 1
+        else:
+            self._attr_native_unit_of_measurement = UnitOfPower.KILO_WATT
+            self._attr_device_class = SensorDeviceClass.POWER
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+            self._attr_suggested_display_precision = 2
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the display's harvests as well, where the inverter's row is the source."""
+        await super().async_added_to_hass()
+        web = getattr(self._runtime, "web", None)
+        if self._runtime.energy is None and web is not None:
+            self.async_on_remove(web.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> float | None:
+        energy = self._runtime.energy
+        if energy is None:
+            heat, electric = (
+                inverter_totals(self._runtime) if self._summed
+                else inverter_powers(self._runtime)
+            )
+        elif self._summed:
+            heat, electric = energy.totals()
+        else:
+            heat, electric = energy.now.heat, energy.now.electric
+        value = heat if self._side == "heat" else electric
+        return None if value is None else round(value, 3)
+
+    @property
+    def available(self) -> bool:
+        # Available without a figure, as the estimated coefficient of
+        # performance is: the reason it has none is in the attributes.
+        return True
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        energy = self._runtime.energy
+        if energy is None:
+            attributes: dict[str, object] = {"method": ENERGY_METHOD_INVERTER}
+            if self._side == "heat":
+                attributes["uncertainty"] = CARNOT_UNCERTAINTY
+            return attributes
+        attributes = {"method": ENERGY_METHODS.get(energy.source, "")}
+        if self._side == "heat":
+            attributes["uncertainty"] = CARNOT_UNCERTAINTY
+        if energy.source == SOURCE_HOUSE and self._side == "electric":
+            attributes.update(energy.model.section())
+        if not self._summed and self.native_value is None and energy.now.reason:
+            text = POWER_REASONS[energy.now.reason]
             attributes["skäl"] = str(text)
             attributes["reason"] = text.en
         return attributes

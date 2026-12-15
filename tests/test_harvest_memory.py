@@ -403,13 +403,14 @@ def test_removing_the_entry_takes_all_three_stores_with_it():
     remove = _source("__init__.py").split("async def async_remove_entry")[1]
     for suffix in (
         "_seen", "_display", "_cop", "_cop_estimate", "_cop_estimate_carnot",
-        "_cop_estimate_pressure",
+        "_cop_estimate_pressure", "_energy_estimate",
     ):
         assert f'_{{entry.entry_id}}{suffix}"' in remove, f"storen {suffix} tas inte bort"
     # seen, display, cop, the estimate's sums, the refrigerant circuit's sums,
     # the sums of its pressures and alarms (L3 and R30 added the fourth, the
-    # estimate the fifth, 0.28.0 the sixth, the pressures the seventh)
-    assert remove.count(".async_remove()") == 7
+    # estimate the fifth, 0.28.0 the sixth, the pressures the seventh, the
+    # estimated energy the eighth)
+    assert remove.count(".async_remove()") == 8
 
 
 def test_the_identity_is_read_in_the_background_and_swept_once_per_run():
