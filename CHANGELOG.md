@@ -3,6 +3,24 @@
 The notes of a release are its tag's message, as the README says under
 Releases. This file collects what is on its way into the next release.
 
+## Unreleased
+
+### Fixed
+
+- **A counter that only grows, read as zero, is no reading.** An i550 Pro
+  reads zero in every register of a heat pump that is not answering it, the
+  compressor's running hours among them, and has the hours back when the
+  heat pump wakes. Home Assistant took the zero for a counter that began
+  again and the return for all those hours run at once: on one installation
+  the day the heat pump woke showed as 4 166 hours of running, twice in three
+  months. A counter of the controller's or the display's that reads zero
+  after having read more on this installation is now unavailable until it
+  reads something again, so its statistics see neither the fall nor the
+  rise. A counter that has never been more may read zero, as a new heat
+  pump's does. Statistics that already hold such a jump are not changed by
+  this: they are put right under *Developer tools*, *Statistics*, with
+  *Adjust sum* at the hour of the jump.
+
 ## 26.12.4 (2026-12-15)
 
 ### Fixed

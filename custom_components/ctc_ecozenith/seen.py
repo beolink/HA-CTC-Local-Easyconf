@@ -196,6 +196,21 @@ class SeenValues:
         except Exception as err:  # a lost save only means a later rediscovery
             _LOGGER.debug("Could not schedule saving the seen values: %s", err)
 
+    def fell_to_zero(self, key: str, value: Any) -> bool:
+        """Whether a reading that has been something else reads zero now.
+
+        For a counter that only grows this is no reading: a lifetime of
+        running hours does not go back to nought. An i550 Pro reads zero in
+        every register of a heat pump that is not answering it, the
+        compressor's hours among them, and has the hours back when the heat
+        pump wakes. Home Assistant took the zero for a counter starting over
+        and the return for 4 160 hours run in one, twice in three months on
+        one installation, so the day the heat pump woke showed as 4 166 hours
+        of running. A counter at zero that has been more is given as no
+        value instead, and its statistics see neither the fall nor the rise.
+        """
+        return key in self.keys and is_zero(value)
+
     def unused(self, values: Mapping[str, Any]) -> set[str]:
         """Of these current values, the keys that are zero and never were anything else."""
         return {key for key, value in values.items() if key not in self.keys and is_zero(value)}

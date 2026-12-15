@@ -289,6 +289,16 @@ def _async_remove_vanished_rows(hass: HomeAssistant, entry: CtcConfigEntry, runt
         registry.async_remove(item.entity_id)
 
 
+def counter_fell_to_zero(runtime, key: str, value) -> bool:
+    """Whether a counter reads zero after having read more on this installation.
+
+    By the record of what the installation has seen (seen.py); a runtime
+    without the record, as before it is loaded, says no.
+    """
+    seen = getattr(runtime, "seen", None)
+    return bool(seen is not None and seen.fell_to_zero(key, value))
+
+
 class CtcModbusSensor(CoordinatorEntity, SensorEntity):
     """One documented Modbus register."""
 
@@ -296,6 +306,7 @@ class CtcModbusSensor(CoordinatorEntity, SensorEntity):
 
     def __init__(self, runtime, description: ModbusSensor) -> None:
         super().__init__(runtime.modbus)
+        self._runtime = runtime
         self._description = description
         self._attr_unique_id = unique_id(runtime.device, description.key)
         # Named in Home Assistant's language from the translations under the
@@ -336,6 +347,15 @@ class CtcModbusSensor(CoordinatorEntity, SensorEntity):
         return (
             self.coordinator.last_update_success
             and self._description.key in (self.coordinator.data or {})
+            and not self._counter_at_zero()
+        )
+
+    def _counter_at_zero(self) -> bool:
+        """A counter that only grows, back at zero: no reading (seen.fell_to_zero)."""
+        if self._description.state_class != "total_increasing":
+            return False
+        return counter_fell_to_zero(
+            self._runtime, self._description.key, self.native_value
         )
 
     @property
@@ -400,6 +420,7 @@ class CtcDisplaySensor(CoordinatorEntity, SensorEntity):
 
     def __init__(self, runtime, page_title: str, value: SlowValue) -> None:
         super().__init__(runtime.web)
+        self._runtime = runtime
         self._value = value
         self._attr_unique_id = unique_id(runtime.device, value.key)
         self._attr_name = f"{page_title}: {value.label}" if page_title else value.label
@@ -430,8 +451,14 @@ class CtcDisplaySensor(CoordinatorEntity, SensorEntity):
         after the same patience as a display that has, instead of showing
         yesterday's delivered heat as today's for days.
         """
-        return self.coordinator.last_update_success and self.coordinator.is_fresh(
-            self._value.key
+        if not (
+            self.coordinator.last_update_success and self.coordinator.is_fresh(self._value.key)
+        ):
+            return False
+        # A counter that only grows, back at zero, is no reading either.
+        counter = getattr(self, "_attr_state_class", None) is SensorStateClass.TOTAL_INCREASING
+        return not (
+            counter and counter_fell_to_zero(self._runtime, self._value.key, self.native_value)
         )
 
     @property

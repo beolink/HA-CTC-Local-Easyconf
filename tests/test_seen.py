@@ -108,3 +108,16 @@ def test_a_display_row_only_ever_zero_is_left_out_where_the_page_picks(dashboard
     # In the full list it is there, under the page the panel prints it on.
     names = [row["name"] for row in _values_card(config)["rows"] if "entity" in row]
     assert "Avgiven värme" in names and "Avgiven kyla totalt" in names
+
+
+def test_a_counter_back_at_zero_after_having_been_more_is_no_reading(seen):
+    """PT's compressor hours: 4 160, then 0 while the heat pump was silent, then 4 160 again."""
+    values = seen.SeenValues(FakeStore())
+    # A counter that has never been anything else may read zero: a new heat pump.
+    assert values.fell_to_zero("compressor_hours", 0) is False
+    values.note({"compressor_hours": 4160})
+    assert values.fell_to_zero("compressor_hours", 0) is True
+    assert values.fell_to_zero("compressor_hours", 0.0) is True
+    assert values.fell_to_zero("compressor_hours", 4160) is False
+    assert values.fell_to_zero("compressor_hours", None) is False
+    assert values.fell_to_zero("another", 0) is False
