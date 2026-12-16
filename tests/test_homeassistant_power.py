@@ -46,7 +46,7 @@ from test_homeassistant_cop_pressure import (  # noqa: F401
 )
 from test_homeassistant_harvest import _fire
 
-from custom_components.ctc_ecozenith import models as register
+from custom_components.ctc_ecozenith import _async_adopt_identity, models as register
 from custom_components.ctc_ecozenith.const import (
     CONF_IDENTITY,
     CONF_POWER_ENTITY,
@@ -56,6 +56,7 @@ from custom_components.ctc_ecozenith.const import (
     DOMAIN,
 )
 from custom_components.ctc_ecozenith.harvest import MIN_FIRST_DELAY
+from custom_components.ctc_ecozenith.identity import Identity
 from custom_components.ctc_ecozenith.refrigerant import dew_temperature
 
 HOUSE = "sensor.house_power"
@@ -241,6 +242,35 @@ async def test_nothing_typed_is_the_models_figure_from_ctcs_data_sheet(
     assert 5.0 < SHEET_KW < 5.4
     assert entry.runtime_data.energy.model.basis == "datasheet"
     assert supplied.attributes["method"] == "CTC:s datablad för modellen"
+
+
+async def test_a_model_the_display_names_after_set_up_brings_its_data_sheet(
+    hass, hass_storage, stubs, freezer
+):
+    """Set-up gives the estimate the model the options hold. PT's held the page's
+    heading, read off a blank screen, and a first start holds none: the model
+    that is read later reaches the estimate without a reload."""
+    heading = {CONF_IDENTITY: {**IDENTITY, "heatpump_model": "Driftinfo Värmepump"}}
+    entry = await _with(hass, **heading, **{CONF_POWER_SOURCE: "rated"})
+    runtime = entry.runtime_data
+    assert runtime.energy.model.datasheet is None
+    await _fire(hass, MIN_FIRST_DELAY + 1)
+    await _poll(hass, freezer, entry)
+    before = _sensor(hass, "est_power_in")
+    assert before.state == "unknown", "nothing typed and no data sheet: no figure"
+    assert before.attributes["method"] == "ingen märkeffekt och inget datablad"
+
+    assert _async_adopt_identity(hass, entry, runtime, Identity(heatpump_model="EA420"))
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED and entry.runtime_data is runtime, "no reload"
+    assert runtime.identity.heatpump_model == "EA420"
+    assert entry.options[CONF_IDENTITY]["heatpump_model"] == "EA420"
+    assert runtime.energy.model.datasheet == SHEET
+    await _poll(hass, freezer, entry)
+    supplied = _sensor(hass, "est_power_in")
+    assert float(supplied.state) == pytest.approx(SHEET_KW, abs=0.01)
+    assert supplied.attributes["method"] == "CTC:s datablad för modellen"
+    assert runtime.energy.model.section()["datasheet_power_at_reference_kw"] == 5.13
 
 
 async def test_the_form_takes_no_rated_power_for_a_model_in_the_register_only(

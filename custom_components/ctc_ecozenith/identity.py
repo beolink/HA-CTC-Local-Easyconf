@@ -36,6 +36,15 @@ fingerprint rather than by number:
 
 Once found, the rows are matched on their English labels, which are the same on
 an i255 and an i550 Pro even though the text ids behind them are not.
+
+The heat pump screen is only read while it is written. Its rows stand where
+the screen's own variables put them, so on a screen the display has not
+filled, after the display has started and before anyone has opened the page,
+every row stands at the top, on the page's heading. An i550 Pro read at such a
+moment, 2026-12-15, gave the heading "Driftinfo Värmepump" as the outdoor
+unit's model, and that took the place of EA420 in the options. So the screen
+must carry the firmware it was found by, and the model's row must stand below
+the page header, as must what is read beside it.
 """
 
 from __future__ import annotations
@@ -205,6 +214,20 @@ def only_identity_differs(before: Mapping[str, Any], after: Mapping[str, Any]) -
     }
 
 
+def is_written_heatpump_screen(values: list[Any]) -> bool:
+    """Whether the heat pump screen holds what it was found by: a firmware.
+
+    The sweep takes a screen for the heat pump's by a date coded number among
+    its values, and a screen kept in the options is read without the sweep, so
+    the same is asked of it here. A screen the display has not filled answers
+    zeros, and its rows all stand on the heading.
+    """
+    return any(
+        isinstance(v, int) and not isinstance(v, bool) and FIRMWARE_MIN <= v < FIRMWARE_MAX
+        for v in values
+    )
+
+
 def _same_row(one: Widget, other: Widget) -> bool:
     return abs(one.y - other.y) <= ROW_TOLERANCE
 
@@ -250,9 +273,18 @@ async def _async_read_system_screen(
 async def _async_read_heatpump_screen(
     client: CtcWebClient, screen: int, into: Identity
 ) -> bool:
-    """Read the outdoor unit's model and its control board's software."""
-    widgets = [w for w in await client.async_widgets(screen) if w.visible]
+    """Read the outdoor unit's model and its control board's software.
+
+    Nothing is read off a screen the display has not written: the firmware the
+    screen was found by is not there then, and neither is anything else. The
+    values are read once and the widgets are laid out by the same reading, so
+    the check and the rows are of one moment.
+    """
     values = await client.async_vars(screen)
+    if not is_written_heatpump_screen(values):
+        _LOGGER.debug("Heat pump screen %s is not written yet; nothing is read off it", screen)
+        return False
+    widgets = [w for w in await client.async_widgets(screen, values) if w.visible]
     found = False
     for widget in widgets:
         if widget.label is None:
@@ -261,15 +293,29 @@ async def _async_read_heatpump_screen(
         if english == LABEL_MODEL:
             # The model is drawn as its own caption to the right of the label,
             # because the panel picks it out of a list rather than printing it.
+            # A caption is all that tells it from any other, so the row must
+            # be one the page shows, below the header: the heading up there
+            # is a caption picked by a variable too, and the rows a page does
+            # not show are all parked on one height above it, where the
+            # nearest caption to the right belongs to some other row.
+            if widget.y < PAGE_HEADER_HEIGHT:
+                continue
             beside = [
                 w
                 for w in widgets
-                if w.label and w is not widget and _same_row(w, widget) and w.x > widget.x
+                if w.label
+                and w is not widget
+                and w.y >= PAGE_HEADER_HEIGHT
+                and _same_row(w, widget)
+                and w.x > widget.x
             ]
             if beside:
                 into.heatpump_model = (min(beside, key=lambda w: w.x).label or "").strip()
                 found = True
         elif english == LABEL_HP_SOFTWARE:
+            # Wherever the row stands: an i550 Pro parks it above the page and
+            # fills it all the same, and what is taken is a number that must
+            # be a date, which no other row's reading is.
             beside = [
                 w
                 for w in widgets
@@ -323,9 +369,7 @@ async def async_read_identity(
                 continue
             if wanted_system and sum(1 for v in values if isinstance(v, str) and v) >= 3:
                 system_candidates.append(screen)
-            if wanted_heatpump and any(
-                isinstance(v, int) and FIRMWARE_MIN <= v < FIRMWARE_MAX for v in values
-            ):
+            if wanted_heatpump and is_written_heatpump_screen(values):
                 heatpump_candidates.append(screen)
 
     if need_system:

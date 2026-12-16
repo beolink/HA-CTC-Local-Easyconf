@@ -24,14 +24,17 @@ captions resolved in Swedish. Every widget agrees but one, whose text the
 compressor's state picks, and that one agrees too once the variable that picks
 it is set the way it stood then.
 
-An i550 Pro screen is not here. Its definition was never captured raw: the two
-i550 fixtures, widgets_i550_136.json and widgets_i550_138.json, hold decoded
-widgets, not the definition, and capturing one means asking an i550 Pro's
-display for /wp/<screen>, which these tests do not do. What an i550 screen
-draws that screen 118 does not (a clock in one format over two variables, a
-string element, a caption picked by a global variable, three-slot alternatives
-counted by a variable) is reached by a constructed screen at the end of this
-file, whose facit is written by hand, not taken from the decoder.
+Screen 138 is an i550 Pro's, the compressor page of an EcoAir 420, captured
+raw on 2026-12-16 (wp_138.js, vars_138.txt) with its facit beside it. That
+facit is checked the same way, against widgets_i550_138.json, the same screen
+decoded at another moment: every widget agrees. The screen lays its rows out by
+its own variables, which screen 118 does too, and test_identity_blank_screen.py
+reads it both written and blank. What an i550 screen can draw that neither
+capture does (a clock in one format over two variables, a string element, a
+caption picked by a global variable, three-slot alternatives counted by a
+variable) is reached by a constructed screen at the end of this file, whose
+facit is written by hand, not taken from the decoder. vars_glob.txt is the
+i255's; screen 138 reads no global variable.
 
 To add a capture: the display's /wp/<screen> (gzipped, so fetch it as bytes and
 unpack it), /vars/<screen> and /vars/glob, saved as wp_<screen>.js,
@@ -169,6 +172,30 @@ def test_the_facit_agrees_with_the_older_capture_of_the_same_screen(page):
         assert (widget["text_id"] is not None) == ("label" in theirs), f"widget {index}: caption"
     assert ours[8]["value_fmt"] == "%.-1frps" and ours[8]["value_vars"] == [37]
     assert "value_fmt" not in older[8] and older[8]["label"] == "Från"
+
+
+def test_the_i550_facit_agrees_with_the_older_capture_of_the_same_screen(page):
+    """widgets_i550_138.json was decoded at another moment, its captions in Swedish.
+
+    Geometry, visibility, formats, variables and which widgets carry a caption
+    agree for all 94. The words differ where a variable picks them (the status
+    row, say), and they are not compared.
+    """
+    older = {w["index"]: w for w in page("i550_138")["widgets"]}
+    facit = json.loads(facit_path(138).read_text(encoding="utf-8"))["widgets"]
+    ours = {w["index"]: w for w in facit}
+    assert set(ours) == set(older) and len(ours) == 94
+    for index, widget in ours.items():
+        theirs = older[index]
+        for name in ("kind", "x", "y", "width", "height", "visible"):
+            assert widget[name] == theirs[name], f"widget {index}: {name}"
+        assert widget["value_fmt"] == theirs.get("value_fmt"), f"widget {index}: format"
+        assert widget["value_vars"] == theirs.get("value_vars"), f"widget {index}: variables"
+        assert (widget["text_id"] is not None) == ("label" in theirs), f"widget {index}: caption"
+    # The model's row: the caption Model (1544), and beside it the entry the
+    # variable picks out of the controller's list of forty, 1958: EA420.
+    assert (ours[4]["text_id"], ours[5]["text_id"]) == (1544, 1958)
+    assert older[4]["label"] == "Modell" and older[5]["label"] == "EA420"
 
 
 def test_the_text_ids_are_the_entries_the_display_names_them_by(page):

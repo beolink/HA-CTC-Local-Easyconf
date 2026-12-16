@@ -460,6 +460,30 @@ def test_the_method_says_what_the_figure_rests_on_not_what_was_picked(pm):
     assert house.method == "inlärd av husets elmätare vid start och stopp"
 
 
+def test_the_data_sheet_can_come_after_the_estimate_was_set_up(pm):
+    """The display names the model in the background, after set-up: the line it
+    brings is taken then, and what has been learnt is not touched by it."""
+    sums = load("integrate").EstimateIntegrator(FakeStore(), zone=STOCKHOLM)
+    run(sums.async_load())
+    energy = pm.EnergyEstimate("house", sums)
+    assert energy.model.basis is None
+    assert energy.model.section()["datasheet_power_at_reference_kw"] is None
+    energy.use_datasheet(_sheet())
+    assert energy.model.basis == "datasheet" and energy.model.power(55.0) == pytest.approx(5.13)
+    assert energy.method == "CTC:s datablad för modellen, tills husets elmätare har gett 3 steg"
+    # From now on a step is held against it too.
+    assert energy.model.add(_step(pm, 11.0, 55.0)) is False
+    for i in range(3):
+        energy.model.add(_step(pm, 5.7, 55.0, i + 1))
+    assert energy.model.basis == "learnt"
+    # A model the register does not hold takes the line away again, not the steps.
+    energy.use_datasheet(None)
+    section = energy.model.section()
+    assert section["datasheet_power_at_reference_kw"] is None
+    assert (section["basis"], section["steps"]) == ("learnt", 3)
+    assert section["power_at_reference_kw"] == 5.7
+
+
 def test_the_houses_meter_has_a_figure_from_the_first_poll_with_a_data_sheet(pm):
     sums = load("integrate").EstimateIntegrator(FakeStore(), zone=STOCKHOLM)
     run(sums.async_load())

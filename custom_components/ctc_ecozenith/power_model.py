@@ -469,6 +469,16 @@ class EnergyEstimate:
         self._meter: tuple[datetime, float] | None = None
         self.now = Powers(None, None)
 
+    def use_datasheet(self, datasheet: Any) -> None:
+        """Take the data sheet's line of a model the display has named since set-up.
+
+        The line is the height to start from and what a step is held against
+        (PowerModel), and both are asked of it when they are needed, so it can
+        be given, changed or taken away while the estimate runs. What has been
+        learnt stays as it is.
+        """
+        self.model.datasheet = datasheet
+
     @property
     def method(self) -> str:
         """What the electricity rests on right now, in the words of the attribute method.

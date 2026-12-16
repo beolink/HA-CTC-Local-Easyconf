@@ -513,6 +513,12 @@ def _async_adopt_identity(
     if merged.as_dict() == runtime.identity.as_dict():
         return False
     runtime.identity = merged
+    # The estimated power's data sheet line follows the model: set-up gave it
+    # the model the options held, which on a first start is none, and it used
+    # to stay there until the next reload.
+    energy = getattr(runtime, "energy", None)
+    if energy is not None:
+        energy.use_datasheet(datasheet_line(merged.heatpump_model))
     model = entry.data.get("model", "CTC")
     details = {
         "model": f"{model} + {merged.heatpump_model}" if merged.heatpump_model else model,

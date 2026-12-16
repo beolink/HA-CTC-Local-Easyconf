@@ -3,6 +3,28 @@
 The notes of a release are its tag's message, as the README says under
 Releases. This file collects what is on its way into the next release.
 
+## Unreleased
+
+### Fixed
+
+- **The heat pump's model is no longer read off a screen the display has not
+  filled.** The display writes the outdoor unit's model into its compressor
+  page only once that page has been shown, and the page lays its rows out by
+  its own variables. Read just after the display had started, every row stood
+  at the top of the page, and the page's heading was taken for the model: an
+  i550 Pro with an EcoAir 420 came to be called "Driftinfo Värmepump", on the
+  device, in the model sensor and in the options, in place of EA420. With no
+  model, the estimated power had no figure from CTC's data sheet to start
+  from or to hold a step against. The page is now read only while it carries
+  the control board's firmware, which is what it is known by, and the model
+  only from a row the page shows, below its header. A model that was stored
+  wrongly is put right at the first start that finds the page written,
+  without anything having to be done.
+- The estimated power takes the data sheet's line of a model the display
+  names after set-up. It was given the model the options held when the entry
+  was set up, which on a first start is none, and kept it until the next
+  reload.
+
 ## 26.12.5 (2026-12-15)
 
 ### Fixed

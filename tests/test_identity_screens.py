@@ -64,14 +64,16 @@ class Display:
                                   height=20, visible=True, text_value=text))
             return out
         if screen == self.heatpump:
+            # Rows below the page header, as the panel draws them (55 and 83
+            # on the captured screens); the header is no row.
             return [
-                widget(index=0, kind=2, x=10, y=40, width=100, height=20, visible=True,
+                widget(index=0, kind=2, x=10, y=55, width=100, height=20, visible=True,
                        label="Modell"),
-                widget(index=1, kind=2, x=200, y=40, width=100, height=20, visible=True,
+                widget(index=1, kind=2, x=200, y=55, width=100, height=20, visible=True,
                        label="EA720M"),
-                widget(index=2, kind=2, x=10, y=70, width=160, height=20, visible=True,
+                widget(index=2, kind=2, x=10, y=83, width=160, height=20, visible=True,
                        label="Programversion VP-styrkort"),
-                widget(index=3, kind=3, x=200, y=70, width=100, height=20, visible=True,
+                widget(index=3, kind=3, x=200, y=83, width=100, height=20, visible=True,
                        value_fmt="%d", value_vars=[0]),
             ]
         return []
